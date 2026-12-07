@@ -1,10 +1,11 @@
 // Samlet eftervisning af én lastkombination: alle brudformer og interaktion. Rene tal; ingen tekst.
 import { eftervisBond, type BondResultat } from './bond';
 import { brandFaktor25, brandKeglefaktor, type BrandValg } from './brand';
+import { alphaEq, alphaGap, flytningsfaktor, type SeismikModel } from './seismik';
 import { eftervisBetonkegle, type KegleResultat } from './cone';
 import { fckAf } from './concrete';
 import { kantbrud, type KantbrudResultat } from './edgebreakout';
-import { interaktionBeton, interaktionStaal, type ArmeringsTilfaelde } from './interaction';
+import { interaktionBeton, interaktionBetonSeismisk, interaktionStaal, interaktionStaalSeismisk, type ArmeringsTilfaelde } from './interaction';
 import { fordelForskydning, fordelTraek, slidsStivhed, type Anker, type ForskydningsFordeling, type Last, type TraekFordeling } from './loads';
 import { minKantafstand, type Kanter, type KantNavn } from './geometry';
 import type { Partialkoefficienter } from './partials';
@@ -89,12 +90,14 @@ const fraTraek = (e: { id: string; relevant: boolean; NEd: number; NRd: number; 
 export interface KombinationsValg {
   /** Brand (EN 1992-4, Anneks D): konservative brandresistenser; ankerarmering og kantarmering medregnes ikke. */
   brand?: BrandValg;
+  /** Seismik (EN 1992-4, kap. 9 og Anneks C): Rk,eq = αgap·αeq·R⁰k,eq; betonen regnes revnet; interaktion efter (C.9). */
+  seismik?: SeismikModel;
 }
 
 export function beregnKombination(
   m0: Kernemodel, st0: AnkerStaal, p: Partialkoefficienter, ind: Indstillinger, lk: Last, Ec: number, alphaSus: number, valg: KombinationsValg = {},
 ): KombinationsResultat {
-  const brand = valg.brand;
+  const brand = valg.brand, seis = valg.seismik;
   // Brand: ankerarmering og kantarmering medregnes ikke (Anneks D dækker dem ikke); stålstyrker følger tabel D.1/D.2 (se nedenfor).
   const m: Kernemodel = brand
     ? { ...m0, beton: { ...m0.beton, armering: { ...m0.beton.armering, kantarmering: 'ingen', splitArmering: false, ankerarmeringTraek: { ...m0.beton.armering.ankerarmeringTraek, aktiv: false }, ankerarmeringForskydning: { ...m0.beton.armering.ankerarmeringForskydning, aktiv: false } } } }
@@ -105,7 +108,7 @@ export function beregnKombination(
   const fckRaa = fckAf(m.beton);
   // Brand: alle betonbrudformer regnes for revnet C20/25 (D.4.2.2, D.4.2.3, D.4.3.3).
   const fck = brand ? 20 : Math.min(fckRaa, 60);
-  const revnet = brand ? true : m.beton.revnet;
+  const revnet = brand || seis ? true : m.beton.revnet;
   const NRksFi = brand ? brand.sigma * st.As : null;
   const Wel0 = (Math.PI * Math.sqrt((4 * st.As) / Math.PI) ** 3) / 32;
   const hefB = m.anker.hef;
@@ -118,12 +121,18 @@ export function beregnKombination(
   const cMinAlle = minKantafstand(ankre, m.beton.kanter);
   const armT = armeringTraekVirkning(ar.ankerarmeringTraek, m.anker.hef, m.anker.d);
   const out: Brudform[] = [];
+  // Seismik: reduktionsfaktorer (C.8, Tabel C.3, C.11). Gruppe = flere ankre i brudformen (også hvis kun ét i gruppen er trukket/forskydningsbelastet: se Tabel C.3 note a).
+  const nT = t.traekAnkre.length, nVa = v.V.filter((x) => x > 0.001 * Math.max(0, ...v.V) && x > 1).length;
+  const aGap = seis ? alphaGap(m.plade.hulfrigang === 'normal', seis.hulFyldt) : 1;
+  const fN = seis ? flytningsfaktor(seis.deltaNreq, seis.deltaNeq) : 1, fVd = seis ? flytningsfaktor(seis.deltaVreq, seis.deltaVeq) : 1;
+  const seisFaktor = (id: string): number => (!seis ? 1 : id.startsWith('V_') ? alphaEq(id, nVa > 1, !indl) * aGap * fVd : alphaEq(id, nT > 1, !indl) * fN);
+  const skalEft = <T extends { NRk: number; NRd: number; udnyttelse: number | null }>(e: T, id: string): T => { const k = seisFaktor(id); return k === 1 ? e : { ...e, NRk: e.NRk * k, NRd: e.NRd * k, udnyttelse: e.udnyttelse == null ? null : e.udnyttelse / k }; };
 
   // ---- træk
-  const N_s = staalbrudTraek({ As: st.As, fuk: st.fuk, NRksEta: brand ? NRksFi : m.anker.NRksEta, gammaMs: p.gammaMs }, t);
+  const N_s = skalEft(staalbrudTraek({ As: st.As, fuk: st.fuk, NRksEta: brand ? NRksFi : seis?.NRksEq ?? m.anker.NRksEta, gammaMs: p.gammaMs }, t), 'N_s');
   out.push(fraTraek(N_s));
   const kegle = { hef: m.anker.hef, fck, revnet, indlimet: indl, kcrN: m.anker.kcrN, kucrN: m.anker.kucrN, ccrN: brand ? 2 * hefB : m.anker.ccrN, scrN: brand ? 4 * hefB : m.anker.scrN, kanter: m.beton.kanter, afskalning: ar.afskalning, n0Faktor };
-  const bondProdukt = { d: m.anker.d, tauRkCr: m.anker.tauRkCr, tauRkUcr: m.anker.tauRkUcr, psiC: m.anker.psiC, kcrN: m.anker.kcrN, kucrN: m.anker.kucrN };
+  const bondProdukt = { d: m.anker.d, tauRkCr: seis?.tauRkEq ?? m.anker.tauRkCr, tauRkUcr: m.anker.tauRkUcr, psiC: m.anker.psiC, kcrN: m.anker.kcrN, kucrN: m.anker.kucrN };
   const N_p0 = indl
     ? eftervisBond(brand
       ? { produkt: { ...bondProdukt, tauRkCr: brand.tauFi, tauRkUcr: brand.tauFi, psiC: 1 }, hef: m.anker.hef, fck, revnet, kanter: m.beton.kanter, afskalning: ar.afskalning, alphaSus: 0, psi0Sus: 1, gammaMp: p.gammaMp }
@@ -156,11 +165,13 @@ export function beregnKombination(
 
   // ---- forskydning
   const lof = harLoeftestang(m.plade, m.anker.d);
-  const V_s = staalbrudForskydning({
+  const V_s0 = staalbrudForskydning({
     ankre, V: v.V, mulig: v.mulig, F: f.F, NRd_s: N_s.NRd, stor, fuk: st.fuk, As: st.As, duktil: st.duktil, d: m.anker.d, dnom: m.anker.dnom ?? m.anker.d,
-    hef: m.anker.hef, fckRaw: fckRaa, k7: brand ? 1 : m.anker.k7, VRksEta: brand ? NRksFi : m.anker.VRksEta, M0RksEta: brand ? 1.2 * Wel0 * brand.sigma : m.anker.M0RksEta, gammaMsV: p.gammaMsV,
+    hef: m.anker.hef, fckRaw: fckRaa, k7: brand ? 1 : m.anker.k7, VRksEta: brand ? NRksFi : seis?.VRksEq ?? m.anker.VRksEta, M0RksEta: brand ? 1.2 * Wel0 * brand.sigma : m.anker.M0RksEta, gammaMsV: p.gammaMsV,
     loeftestang: lof.medLoeftestang, afstandTilBeton: m.plade.afstandTilBeton || 0, pladeT: m.plade.t, lastHoejde: m.plade.lasthoejde ?? null, indspaending: m.plade.indspaending,
   });
+  const kVs = seisFaktor('V_s');
+  const V_s = kVs === 1 ? V_s0 : { ...V_s0, VRd: V_s0.VRd * kVs, VRk: V_s0.VRk * kVs, VRd_i: V_s0.VRd_i.map((x) => x * kVs), udnyttelse: V_s0.udnyttelse == null ? null : V_s0.udnyttelse / kVs };
   out.push(trad(V_s, V_s.VEd, V_s.VRd, V_s.VRk));
 
   const kantInput = {
@@ -195,9 +206,36 @@ export function beregnKombination(
     }
   }
 
+  // ---- seismik: reduktion af betonrelaterede resistenser og ETA-værdi for udtrækning af indstøbt anker
+  let seisB: { udnyttelse: number | null; relevant: boolean } | null = null;
+  if (seis) {
+    const udenSkalering = new Map(out.map((b) => [b.id, { Rk: b.Rk }]));
+    for (const b of out) {
+      if (b.id === 'N_s' || b.id === 'V_s') continue;
+      let k = seisFaktor(b.id);
+      if (b.id === 'N_p' && !indl && seis.NRkpEq != null && b.Rk > 0) k *= seis.NRkpEq / b.Rk;
+      if (k !== 1) { b.Rk *= k; b.Rd *= k; b.udnyttelse = b.udnyttelse == null ? null : b.udnyttelse / k; }
+    }
+    // Option b: duktilitet (C.1)–(C.2), (C.3)b3: stål skal flyde før betonrelaterede brud
+    if (seis.option === 'b' && nT > 0) {
+      const get = (id: string) => out.find((b) => b.id === id);
+      const betonIds = armT.virksom ? ['N_re', 'N_a', 'N_p', 'N_sp', 'N_cb', 'N_cre'] : ['N_c', 'N_p', 'N_sp', 'N_cb'];
+      const Rconc = Math.min(...betonIds.map((id) => get(id)).filter((b): b is Brudform => !!b && b.relevant && b.Rk > 0).map((b) => b.Rk));
+      const grenseFaktor = nT > 1 && t.NEd_g > 0 ? t.NEd_h / t.NEd_g : 1;
+      const gI = p.gammaInst;
+      let u = Number.isFinite(Rconc) && Rconc > 0 ? (N_s.NRk * gI) / (0.7 * Rconc * grenseFaktor) : Infinity;
+      if (nT > 1 && !indl) { // (C.3)b3: det mest belastede anker kontrolleres for udtrækning som enkeltanker
+        const Rp = seis.NRkpEq ?? udenSkalering.get('N_p')?.Rk ?? 0;
+        if (Rp > 0) u = Math.max(u, (N_s.NRk * gI) / (0.7 * Rp));
+      }
+      seisB = { udnyttelse: u, relevant: true };
+      out.push({ id: 'S_b', relevant: true, Ed: 0, Rd: 0, Rk: 0, udnyttelse: u, styrendeAnker: null });
+    }
+  }
+
   // ---- interaktion
-  const undtag = ind.staalInteraktionVedLoeftestang === 'undtag' && lof.medLoeftestang;
-  const NV_s = interaktionStaal({ ankreIds: ankre.map((a) => a.id), F: f.F, Veff: V_s.Veff, VRd_i: V_s.VRd_i, NRd_s: N_s.NRd });
+  const undtag = !seis && ind.staalInteraktionVedLoeftestang === 'undtag' && lof.medLoeftestang;
+  const NV_s = (seis ? interaktionStaalSeismisk : interaktionStaal)({ ankreIds: ankre.map((a) => a.id), F: f.F, Veff: V_s.Veff, VRd_i: V_s.VRd_i, NRd_s: N_s.NRd });
   out.push({ id: 'NV_s', relevant: undtag ? false : NV_s.relevant, Ed: 0, Rd: 0, Rk: 0, udnyttelse: undtag ? null : NV_s.udnyttelse, styrendeAnker: NV_s.styrendeAnker });
   // lbd for den lige del uden for brudlegemet (α1 = 1). η1 som i N_a/V_a: for forskydningsarmering den automatiske værdi efter h (armV.eta1).
   const fl = (a: { aktiv: boolean; diameter: number; fyk: number }, eta1: number, id: string): ForankringsLaengde | null =>
@@ -205,7 +243,8 @@ export function beregnKombination(
   const forank = { T: fl(ar.ankerarmeringTraek, ar.ankerarmeringTraek.eta1 ?? 1, 'N_re'), V: fl(ar.ankerarmeringForskydning, armV.aktiv ? armV.eta1 : (ar.ankerarmeringForskydning.eta1 ?? 1), 'V_re') };
   const forankT = forank.T ? traekForankring(ar.ankerarmeringTraek, armT, m.anker.hef, forank.T.lbd) : null;
   const tilfaelde: ArmeringsTilfaelde = armT.virksom && armV.virksom ? 'begge' : armT.virksom ? 'traek' : armV.virksom ? 'forskydning' : 'ingen';
-  const NV = interaktionBeton(out.map((b) => ({ id: b.id, relevant: b.relevant, udnyttelse: b.udnyttelse })), tilfaelde, ind.interaktion, m.anker.k11);
+  const poster = out.map((b) => ({ id: b.id, relevant: b.relevant, udnyttelse: b.udnyttelse }));
+  const NV = seis ? interaktionBetonSeismisk(poster, tilfaelde) : interaktionBeton(poster, tilfaelde, ind.interaktion, m.anker.k11);
   out.push({ id: NV.id, relevant: NV.relevant, Ed: 0, Rd: 0, Rk: 0, udnyttelse: NV.udnyttelse, styrendeAnker: null });
 
   let maks = 0, styrende: string | null = null;

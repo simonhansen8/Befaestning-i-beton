@@ -126,6 +126,23 @@ export const TEKSTER: Record<string, (d: D) => string> = {
   'brand-flere-sider-kant-for-lille': (d) => `Brand fra flere sider kræver kantafstand c ≥ max(300 mm; 2·hef) = ${t0(d.kraev)} mm (D.1(5)); mindste kantafstand er ${t0(d.c)} mm.`,
   'brand-armering-ignoreres': () => 'Ankerarmering, kantarmering og spaltningsarmering medregnes ikke under brand (Anneks D dækker dem ikke).',
   'brand-afskalning-ikke-eftervist': () => 'Afskalning af beton under brand (D.1(7)) er ikke eftervist: den skal forhindres med passende foranstaltninger eller indregnes.',
+  // Seismik (kap. 9, Anneks C)
+  'seismik-forudsaetninger': (d) => `Seismisk kombination: option ${d.option}, kategori ${d.kategori}, αgap = ${t2(d.alphaGap)}. Rk,eq = αgap·αeq·R⁰k,eq (C.8); beton regnet revnet; interaktion efter (C.9); partialkoefficienter som vedvarende/midlertidig.`,
+  'seismik-eta-mangler': (d) => `Seismiske grundresistenser mangler fra ETA (${d.mangler}); de statiske værdier er brugt. Værdierne skal verificeres mod ankerets ETA for kategori C1/C2.`,
+  'seismik-kategori-mangler': () => 'Ankeret har ingen seismisk kvalifikation (C1/C2) i ETA; kun anker kvalificeret for revnet beton og seismisk brug må anvendes (9.2(2)).',
+  'seismik-meget-lav': () => 'Meget lav seismicitet (ag·S ≤ 0,05 g): ingen ydeevnekategori krævet, og ankre kan dimensioneres som for vedvarende/midlertidige tilfælde (9.1(2)).',
+  'seismik-kategori-utilstraekkelig': (d) => `Seismicitet ${d.niveau === 'hoej' ? 'høj' : 'lav'}: Tabel C.1 anbefaler kategori ${d.kraevet}, men ankeret er ${d.produkt === 'ingen' ? 'ikke kvalificeret' : d.produkt}.`,
+  'seismik-kategori-ok': (d) => `Tabel C.1 anbefaler kategori ${d.kraevet} (seismicitet ${d.niveau === 'hoej' ? 'høj' : 'lav'}); ankerets kategori ${d.produkt} opfylder det.`,
+  'seismik-loeftestang': () => 'Forskydning med løftestang (stand-off) eller mørtellag ≥ 0,5d er ikke omfattet af seismisk dimensionering (9.1(5)).',
+  'seismik-urevnet-ignoreres': () => 'Betonen regnes revnet i seismiske kombinationer (9.2(4)), selvom modellen er sat til urevnet.',
+  'seismik-hulrum': (d) => `Hulfrigang efter Tabel 6.1: αgap = ${t2(d.alphaGap)} på forskydningsresistenserne (C.5(2)). I seismisk dimensionering bør spalten mellem anker og fodplade undgås (9.2(7)); fyld den eller brug ETA-værdi.`,
+  'seismik-flytning-reduktion': (d) => `Flytningerne ved DLS overstiger de krævede: trækresistenser ganges med ${t2(d.fN)} og forskydningsresistenser med ${t2(d.fV)} (C.11).`,
+  'seismik-b-kraever-c2': () => 'Option b (duktilt anker) kræver ETA med ydeevnekategori C2 (C.3(3)a).',
+  'seismik-b-ikke-duktilt': (d) => `Ankeret er ikke duktilt efter C.3(3)c: kræver fuk ≤ 800 N/mm² og fyk/fuk ≤ 0,8 (her fuk = ${t0(d.fuk)}, fyk/fuk = ${t2(d.forhold)}).`,
+  'seismik-b-ubekraeftet': (d) => `Option b: ${d.mangler} er ikke bekræftet (C.3(3)c).`,
+  'seismik-b-forskydning': () => 'Option b gælder kun trækkomponenten. Forskydning skal optages på anden måde, eller ekstra anker dimensioneres efter a1/a2; metoden bør ikke bruges til primære seismiske elementer (9.2(3)).',
+  'seismik-a2-forstaerkning': () => 'Option a2: virkningerne findes med q = 1,0 (type A) eller qa = 1,0 (type B). Er de fundet med den forenklede metode C.4.4, skal de ganges med 1,5 (C.3(2)).',
+  'seismik-kritiske-zoner': () => 'Reglerne gælder ikke for fastgørelser i kritiske zoner (fx plastiske charnierzoner), hvor betonafskalning eller armeringsflydning kan optræde (9.2(5)).',
   // Interne koder
   'fejl': (d) => String(d.tekst ?? 'Fejl'),
 };

@@ -200,7 +200,7 @@ export function rapportHtml(m: Model, r: ProjektResultat | null, build: string, 
 
   /* 6. Forudsætninger */
   const forb = h2('Forudsætninger og omfang', 'forudsaetninger') +
-    `<div class="forb"><p>Befæstning i beton efter DS/EN 1992-4:2018 og DS/EN 1992-4 DK NA:2024. Statisk/kvasistatisk brudgrænsetilstand.</p><h4>Forudsætninger</h4><ul><li>Laster indtastes som regningsmæssige værdier, inkl. K<sub>FI</sub> ved konsekvensklasse CC3.</li><li>Fodpladen forudsættes stiv (EN 1992-4, 6.2.1(2)); pladen, svejsninger og søjle eftervises separat.</li></ul><h4>Uden for omfang</h4><ul><li>Udmattelse, seismik, ankerskinner, ekspansions-/skrue-/underskæringsankre, eftervisning af fodplade og svejsninger samt videreførelse af kræfter i betonelementet.</li></ul></div>`;
+    `<div class="forb"><p>Befæstning i beton efter DS/EN 1992-4:2018 og DS/EN 1992-4 DK NA:2024. Statisk/kvasistatisk brudgrænsetilstand.</p><h4>Forudsætninger</h4><ul><li>Laster indtastes som regningsmæssige værdier, inkl. K<sub>FI</sub> ved konsekvensklasse CC3.</li><li>Fodpladen forudsættes stiv (EN 1992-4, 6.2.1(2)); pladen, svejsninger og søjle eftervises separat.</li></ul><h4>Uden for omfang</h4><ul><li>Udmattelse, ankerskinner, ekspansions-/skrue-/underskæringsankre, eftervisning af fodplade og svejsninger samt videreførelse af kræfter i betonelementet.</li></ul></div>`;
 
   /* 7. Bemærkninger */
   const bem = r ? [...r.diagnostik, ...r.kombinationer.flatMap((c) => c.diagnostik.map((d) => ({ ...d })))] : [];

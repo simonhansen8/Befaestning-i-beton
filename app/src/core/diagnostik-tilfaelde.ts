@@ -2,7 +2,8 @@
 import { diag, EN, type Diagnostik } from './diagnostik';
 import { sigmaRkSFi, type BrandModel, type Brandminutter } from './brand';
 import { minKantafstand } from './geometry';
-import type { Kernemodel } from './kombination';
+import type { KombinationsResultat, Kernemodel } from './kombination';
+import { alphaGap, flytningsfaktor, kraevetKategori, seismicitet, type SeismikModel } from './seismik';
 
 const D = (p: string) => EN(`Anneks D, ${p}`);
 
@@ -24,5 +25,46 @@ export function diagnostikBrand(m: Kernemodel & { anker: { staalklasse?: string 
   const ar = m.beton.armering;
   if (ar.ankerarmeringTraek.aktiv || ar.ankerarmeringForskydning.aktiv || ar.kantarmering !== 'ingen' || ar.splitArmering) e.push(diag('info', 'brand-armering-ignoreres', D('D.4'), null));
   e.push(diag('info', 'brand-afskalning-ikke-eftervist', D('D.1(7)'), null));
+  return e;
+}
+
+const C = (p: string) => EN(`Anneks C, ${p}`);
+
+/** Diagnostik for en seismisk lastkombination (kap. 9 og Anneks C). */
+export function diagnostikSeismik(
+  m: Kernemodel & { anker: { fuk?: number; fyk?: number } }, s: SeismikModel, r: KombinationsResultat, fuk: number, fyk: number, revnet: boolean,
+): Diagnostik[] {
+  const e: Diagnostik[] = [];
+  const indl = m.anker.type === 'indlimet';
+  const gap = alphaGap(m.plade.hulfrigang === 'normal', s.hulFyldt);
+  e.push(diag('info', 'seismik-forudsaetninger', C('C.5'), null, { option: s.option, kategori: s.kategori, alphaGap: gap }));
+  const mangler: string[] = [];
+  if (s.NRksEq == null) mangler.push('NRk,s,eq');
+  if (indl ? s.tauRkEq == null : s.NRkpEq == null) mangler.push(indl ? 'τRk,eq' : 'NRk,p,eq');
+  if (s.VRksEq == null) mangler.push('VRk,s,eq');
+  if (mangler.length) e.push(diag('advarsel', 'seismik-eta-mangler', C('C.5(2)'), 'seismik.NRksEq', { mangler: mangler.join(', ') }));
+  if (s.kategori === 'ingen') e.push(diag('fejl', 'seismik-kategori-mangler', EN('9.2(2)'), 'seismik.kategori'));
+  if (s.agS != null) {
+    const k = kraevetKategori(s.agS, s.vigtighed, s.forbindelse);
+    const niv = seismicitet(s.agS);
+    if (k == null) e.push(diag('info', 'seismik-meget-lav', EN('9.1(2)'), 'seismik.agS'));
+    else if (s.kategori === 'ingen' || (k === 'C2' && s.kategori !== 'C2')) e.push(diag('advarsel', 'seismik-kategori-utilstraekkelig', C('Tabel C.1'), 'seismik.kategori', { kraevet: k, produkt: s.kategori, niveau: niv }));
+    else e.push(diag('info', 'seismik-kategori-ok', C('Tabel C.1'), 'seismik.kategori', { kraevet: k, produkt: s.kategori, niveau: niv }));
+  }
+  if (r.loeftestang) e.push(diag('fejl', 'seismik-loeftestang', EN('9.1(5)'), 'plade.afstandTilBeton'));
+  if (!revnet) e.push(diag('info', 'seismik-urevnet-ignoreres', EN('9.2(4)'), 'beton.revnet'));
+  if (m.plade.hulfrigang === 'normal' && !s.hulFyldt) e.push(diag('info', 'seismik-hulrum', EN('9.2(7)') + ' / ' + C('C.5(2)'), 'seismik.hulFyldt', { alphaGap: gap }));
+  const fN = flytningsfaktor(s.deltaNreq, s.deltaNeq), fV = flytningsfaktor(s.deltaVreq, s.deltaVeq);
+  if (fN < 1 || fV < 1) e.push(diag('info', 'seismik-flytning-reduktion', C('C.6(3)'), null, { fN, fV }));
+  if (s.option === 'b') {
+    if (s.kategori !== 'C2') e.push(diag('fejl', 'seismik-b-kraever-c2', C('C.3(3)a'), 'seismik.kategori'));
+    if (!(fuk <= 800 && fyk / fuk <= 0.8)) e.push(diag('fejl', 'seismik-b-ikke-duktilt', C('C.3(3)c'), 'anker.staalklasse', { fuk, forhold: fyk / fuk }));
+    const m2: string[] = [];
+    if (!s.forlaengelse12) m2.push('brudforlængelse A5 ≥ 12 %');
+    if (!s.straek8d) m2.push('strækningslængde ≥ 8d');
+    if (m2.length) e.push(diag('advarsel', 'seismik-b-ubekraeftet', C('C.3(3)c'), 'seismik.forlaengelse12', { mangler: m2.join(' og ') }));
+    e.push(diag('info', 'seismik-b-forskydning', EN('9.2(3)'), null));
+  } else if (s.option === 'a2') e.push(diag('info', 'seismik-a2-forstaerkning', C('C.3(2)'), 'seismik.option'));
+  e.push(diag('info', 'seismik-kritiske-zoner', EN('9.2(5)'), null));
   return e;
 }
