@@ -1,7 +1,6 @@
 // Diagnostik for dimensioneringstilfælde ud over vedvarende/midlertidig: brand (EN 1992-4, Anneks D). Ingen tekst.
 import { diag, EN, type Diagnostik } from './diagnostik';
 import { sigmaRkSFi, type BrandModel, type Brandminutter } from './brand';
-import { minKantafstand } from './geometry';
 import type { KombinationsResultat, Kernemodel } from './kombination';
 import { alphaGap, flytningsfaktor, kraevetKategori, seismicitet, type SeismikModel } from './seismik';
 
@@ -11,16 +10,18 @@ export function diagnostikBrand(m: Kernemodel & { anker: { staalklasse?: string 
   const e: Diagnostik[] = [];
   const A = m.anker;
   const indl = A.type === 'indlimet';
-  const s = sigmaRkSFi({ staalklasse: A.staalklasse ?? '', d: A.d, hef: A.hef, minutter, sigmaEta: brand.sigmaRkSFi });
-  e.push(diag('info', 'brand-forudsaetninger', D('D.1–D.4'), null, { minutter, sigma: s.sigma, kilde: s.kilde, rustfri: s.rustfri }));
+  const s = sigmaRkSFi({ staalklasse: A.staalklasse ?? '', d: A.d, hef: A.hef, minutter, sigmaEta: brand.sigmaRkSFi, brugTabel: brand.brugTabel });
+  e.push(diag('info', 'brand-forudsaetninger', D('D.1–D.4'), null, { minutter, sigma: s.sigma, kilde: s.kilde ?? '' }));
+  if (s.sigma == null) e.push(diag('fejl', 'brand-sigma-mangler', 'DK NA, D.4.2.1', 'brand.sigmaRkSFi'));
+  if (s.kilde === 'tabel') e.push(diag('advarsel', 'brand-tabel-ikke-dk-na', 'DK NA, D.4.2.1', 'brand.brugTabel'));
   if (s.kilde === 'tabel' && s.dUnder6) e.push(diag('advarsel', 'brand-d-under-6', D('D.4.2.1'), 'anker.d', { d: A.d }));
   if (s.kilde === 'tabel' && !s.hefOk) e.push(diag('advarsel', 'brand-hef-for-lille', D('D.4.2.1'), 'anker.hef', { hef: A.hef, hefMin: s.hefMin, raekke: s.raekke }));
   if (indl && brand.tauRkFi == null) e.push(diag('fejl', 'brand-bond-tau-mangler', D('D.4.2.3'), 'brand.tauRkFi'));
   if (fck < 20 || fck > 50) e.push(diag('advarsel', 'brand-beton-uden-for-interval', D('D.4.2.2'), 'beton.klasse', { fck }));
   if (brand.sider === 'flere') {
-    const c = minKantafstand(m.opstilling.anker, m.beton.kanter);
-    const kraev = Math.max(300, 2 * A.hef);
-    if (!(c >= kraev)) e.push(diag('fejl', 'brand-flere-sider-kant-for-lille', D('D.1(5)'), 'brand.sider', { c, kraev }));
+    // DK NA D.1(5): hef ≥ 2,5·a, hvor a er den skadede randzones udbredelse (DS/EN 1992-1-2).
+    if (brand.a == null) e.push(diag('fejl', 'brand-flere-sider-a-mangler', 'DK NA, D.1(5)', 'brand.a'));
+    else if (!(A.hef >= 2.5 * brand.a)) e.push(diag('fejl', 'brand-flere-sider-hef-for-lille', 'DK NA, D.1(5)', 'brand.a', { hef: A.hef, kraev: 2.5 * brand.a, a: brand.a }));
   }
   const ar = m.beton.armering;
   if (ar.ankerarmeringTraek.aktiv || ar.ankerarmeringForskydning.aktiv || ar.kantarmering !== 'ingen' || ar.splitArmering) e.push(diag('info', 'brand-armering-ignoreres', D('D.4'), null));
@@ -43,7 +44,9 @@ export function diagnostikSeismik(
   if (indl ? s.tauRkEq == null : s.NRkpEq == null) mangler.push(indl ? 'τRk,eq' : 'NRk,p,eq');
   if (s.VRksEq == null) mangler.push('VRk,s,eq');
   if (mangler.length) e.push(diag('advarsel', 'seismik-eta-mangler', C('C.5(2)'), 'seismik.NRksEq', { mangler: mangler.join(', ') }));
-  if (s.kategori === 'ingen') e.push(diag('fejl', 'seismik-kategori-mangler', EN('9.2(2)'), 'seismik.kategori'));
+  e.push(diag('info', 'seismik-na-meget-lav', 'DK NA, C.2(2)', null));
+  const over = s.agS != null && s.agS > 0.05;
+  if (s.kategori === 'ingen') e.push(diag(over ? 'fejl' : 'advarsel', 'seismik-kategori-mangler', EN('9.2(2)'), 'seismik.kategori'));
   if (s.agS != null) {
     const k = kraevetKategori(s.agS, s.vigtighed, s.forbindelse);
     const niv = seismicitet(s.agS);

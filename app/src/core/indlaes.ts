@@ -48,7 +48,7 @@ export function standardModel(dato = ''): Obj {
       staalInteraktionVedLoeftestang: 'undtag', forresteRaekkeTol: 0.1, pryoutEnkeltanker: 'retning',
     },
     /** Brandparametre (EN 1992-4, Anneks D); bruges kun af lastkombinationer med tilfældet 'brand'. */
-    brand: { sider: 'en', sigmaRkSFi: null, tauRkFi: null },
+    brand: { sider: 'en', sigmaRkSFi: null, brugTabel: false, a: null, tauRkFi: null },
     /** Seismiske parametre (EN 1992-4, kap. 9 og Anneks C); bruges kun af lastkombinationer med tilfældet 'jordskaelv'. */
     seismik: {
       option: 'a2', kategori: 'C2', forbindelse: 'B', vigtighed: 'II', agS: null, NRksEq: null, NRkpEq: null, VRksEq: null, tauRkEq: null, hulFyldt: false,
@@ -212,7 +212,7 @@ export function indlaesFil(raa: unknown, opt: { fraBruger?: boolean; dato?: stri
 
 /** Felter med talværdi som standard, hvor null er tilladt (valgfrie produktdata o.l.). */
 const NULLBARE = new Set<string>([
-  'indstillinger.Ec', 'brand.sigmaRkSFi', 'brand.tauRkFi', 'seismik.agS', 'seismik.NRksEq', 'seismik.NRkpEq', 'seismik.VRksEq', 'seismik.tauRkEq', 'seismik.deltaNreq', 'seismik.deltaNeq', 'seismik.deltaVreq', 'seismik.deltaVeq', 'beton.kanter.xNeg', 'beton.kanter.xPos', 'beton.kanter.yNeg', 'beton.kanter.yPos', 'anker.As', 'anker.hovedSide', 'anker.scrN', 'anker.scrSp',
+  'indstillinger.Ec', 'brand.sigmaRkSFi', 'brand.a', 'brand.tauRkFi', 'seismik.agS', 'seismik.NRksEq', 'seismik.NRkpEq', 'seismik.VRksEq', 'seismik.tauRkEq', 'seismik.deltaNreq', 'seismik.deltaNeq', 'seismik.deltaVreq', 'seismik.deltaVeq', 'beton.kanter.xNeg', 'beton.kanter.xPos', 'beton.kanter.yNeg', 'beton.kanter.yPos', 'anker.As', 'anker.hovedSide', 'anker.scrN', 'anker.scrSp',
   'anker.NRksEta', 'anker.VRksEta', 'anker.M0RksEta', 'anker.ccrN', 'anker.ccrSp', 'anker.cmin', 'anker.dnom', 'anker.hmin', 'anker.k7', 'anker.k8', 'anker.smin',
   'beton.armering.ankerarmeringForskydning.antalBoejler', 'beton.armering.ankerarmeringForskydning.antalLoekker', 'beton.armering.ankerarmeringForskydning.cd',
   'beton.armering.ankerarmeringForskydning.es', 'beton.armering.ankerarmeringForskydning.eta1', 'beton.armering.ankerarmeringForskydning.l1',

@@ -282,6 +282,8 @@ export function indlaesProjekt(raa: unknown): IndlaesResultat {
   const brand = br ? {
     sider: vaelg(br.sider, ['en', 'flere'] as const, 'en'),
     sigmaRkSFi: r('brand.sigmaRkSFi', br.sigmaRkSFi, null, { gt: 0, nullable: true, krit: false }),
+    brugTabel: boolsk(br.brugTabel, false),
+    a: r('brand.a', br.a, null, { gt: 0, nullable: true, krit: false }),
     tauRkFi: r('brand.tauRkFi', br.tauRkFi, null, { gt: 0, nullable: true, krit: false }),
   } : undefined;
 
