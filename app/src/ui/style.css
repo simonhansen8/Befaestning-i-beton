@@ -95,3 +95,16 @@ table.brud tr.valgbar { cursor:pointer; } table.brud tr.valgbar:hover td { backg
 .armvalg.valgt { border-color:var(--accent); background:color-mix(in srgb,var(--accent) 14%,transparent); color:var(--fg); }
 .armskift.armstor { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin-bottom:10px; } .armskift.armstor .armvalg { padding:12px 14px; font-size:15px; }
 @media (max-width:900px) { .output { position:static; max-height:none; top:auto; } .trinlinje { position:static; } .output .scene3d { height:420px; } }
+
+.arminsp { margin:.6rem 0; padding:.5rem .8rem; border:1px solid var(--line); border-radius:6px; background:var(--card); }
+.arminsp h3 { margin:.4rem 0; font-size:.95rem; }
+.armchips { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+.armchips button.aktiv { background:var(--accent,#2563eb); color:#fff; }
+.kontrol { list-style:none; margin:.3rem 0; padding:0; font-size:.85rem; }
+.kontrol li { margin:.2rem 0; display:flex; gap:6px; align-items:baseline; }
+.kontrol .status { display:inline-block; width:1.3em; text-align:center; font-weight:700; border-radius:3px; flex:none; }
+.kontrol li.ok .status { color:#15803d; } .kontrol li.fejl .status { color:#b42318; background:#fef2f2; } .kontrol li.fejl { color:#b42318; } .kontrol li.info .status { color:#667085; }
+.kontrol .ref { color:#667085; font-size:.78rem; }
+.armfelter { display:flex; gap:12px; flex-wrap:wrap; font-size:.85rem; }
+.armfelter input.ugyldig { outline:2px solid #b42318; }
+.etiket3d.haandtag { background:#2563eb; color:#fff; font-size:10px; pointer-events:none; }

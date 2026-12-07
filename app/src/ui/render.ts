@@ -6,7 +6,9 @@ import { KANTFELTER, SEKTIONER } from './felter';
 import type { FeltDef, Felt, Model, Sektion } from './skema-typer';
 import { beregnTilstand, type Store } from './state';
 import { plantegningSvg, PLAN_FORKLARING } from './plantegning';
-import { byg3d } from './model3d';
+import { byg3d, type ArmValg } from './model3d';
+import { anvendHaandtag } from './arm-haandtag';
+import { ARM_NAVN, armFelter, armKontrol, armTilstede } from './arm-kontrol';
 import { armUdvid, saetArmUdvid } from './skema-hjaelp';
 import { beregningsdetalje } from './brud-detaljer';
 import { IDEALISERET } from './brudlegemer';
@@ -657,6 +659,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
   let valgtBrud: string | null = null;
   let visMaal = true;
   let visLast = false;
+  let valgtArm: ArmValg | null = null; // armeringsgruppe valgt i 3D (klik på armeringen)
   let visTilbehoer = true; // overfladearmering (stænger); kan skjules for overblikket
   const KAMERAER: [Kamera, string][] = [['iso', 'Iso'], ['top', 'Oppefra'], ['front', 'Forfra'], ['side', 'Fra siden']];
 
@@ -685,18 +688,47 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
           store.aendr((mm) => { anvendMaal(mm, felt, v, ki); });
           return true;
         },
+        vaelg: (g) => { valgtArm = g && armTilstede(store.tilstand.model, g) ? g : null; draw(); },
+        retHaandtag: (hh, v) => store.aendr((mm) => { anvendHaandtag(mm, hh.felt, v, hh); }, 'hnd:' + hh.felt),
       });
-      const b = byg3d(t.model, k, kom ? { ...kom.last } as unknown as Record<string, number> : null, visBrud, visMaal, visLast, valgtBrud, visTilbehoer);
+      if (valgtArm && !armTilstede(t.model, valgtArm)) valgtArm = null;
+      (window as unknown as { __scene3d?: Scene3D }).__scene3d = scene3d; // til test
+      const b = byg3d(t.model, k, kom ? { ...kom.last } as unknown as Record<string, number> : null, visBrud, visMaal, visLast, valgtBrud, visTilbehoer, valgtArm);
       scene3d.opdater(b);
       sek.append(
         h('div', { class: 'visningsvalg' }, ...KAMERAER.map(([id, navn]) => h('button', { 'data-kamera': id, onclick: () => scene3d!.saetKamera(id) }, navn)), h('button', { class: visLast ? 'aktiv' : '', 'data-kraefter': '1', onclick: () => { visLast = !visLast; draw(); } }, 'Kræfter'), h('button', { class: visMaal ? 'aktiv' : '', 'data-maal': '1', onclick: () => { visMaal = !visMaal; draw(); } }, 'Mål'), h('button', { class: visTilbehoer ? 'aktiv' : '', 'data-tilbehoer': '1', title: 'Viser/skjuler overfladearmeringen (stænger) som bøjlerne omslutter', onclick: () => { visTilbehoer = !visTilbehoer; draw(); } }, 'Overfladearm.'), h('button', { class: visBrud ? 'aktiv' : '', 'data-brud': '1', onclick: () => { visBrud = !visBrud; draw(); } }, 'Brudlegeme')),
         scene3d.element,
         h('div', { class: 'forklaring3d' }, ...b.forklaring.map((f) => h('span', {}, h('i', { style: `background:${({ beton: '#aab0ba', staal: '#2c323b', last: '#7c3aed', plade: '#6e7684', armering: '#b45309', inaktiv: '#9ca3af', forankring: '#f59e0b', tilbehoer: '#0f766e', zone: '#b45309', brud: '#dc2626' } as Record<string, string>)[f.farve] ?? '#888'}` }), f.tekst))),
+        armInspektor(t.model, k),
         ...(b.noter.length ? [h('ul', { class: 'noter3d' }, ...b.noter.map((n) => h('li', {}, n)))] : []),
-        h('p', { class: 'note' }, 'Træk for at dreje, scroll for at zoome. Klik på et mål eller en last for at rette den (Enter anvender, Esc fortryder). Betonen er gennemsigtig; lasterne er vist med deres fortegn.'));
+        h('p', { class: 'note' }, 'Træk for at dreje, scroll for at zoome. Klik på armeringen for at vælge den og se normkravene; træk i de blå håndtag for at flytte den. Klik på et mål eller en last for at rette den (Enter anvender, Esc fortryder). Betonen er gennemsigtig; lasterne er vist med deres fortegn.'));
     } catch {
       sek.append(h('p', { class: 'note' }, '3D-visning kræver WebGL, som ikke er tilgængelig i denne browser.'));
     }
+    return sek;
+  }
+
+  /** Panel under 3D: vælg armeringsgruppe, se normkravene som ✓/✗ og ret parametrene (samme felter som håndtagene i 3D). */
+  function armInspektor(m: Model, k: unknown): HTMLElement {
+    const grupper = (['traek', 'forskydning', 'kant'] as ArmValg[]).filter((g) => armTilstede(m, g));
+    const sek = h('section', { class: 'arminsp', 'data-arminsp': valgtArm ?? '' });
+    sek.append(h('div', { class: 'armchips' }, h('b', {}, 'Modellér armering:'),
+      ...(grupper.length ? grupper.map((g) => h('button', { type: 'button', 'data-armvalg3d': g, class: valgtArm === g ? 'aktiv' : '', onclick: () => { valgtArm = valgtArm === g ? null : g; draw(); } }, ARM_NAVN[g]))
+        : [h('span', { class: 'note' }, 'Ingen ankerarmering er slået til – slå den til i trin 3 (Armering).')]),
+      valgtArm && h('button', { type: 'button', onclick: () => { valgtArm = null; draw(); } }, 'Fravælg')));
+    if (!valgtArm) { if (grupper.length) sek.append(h('p', { class: 'note' }, 'Klik på armering i 3D (eller vælg en gruppe ovenfor) for at se, hvad normen kræver, og flytte den med de blå håndtag.')); return sek; }
+    const g = valgtArm;
+    sek.append(h('h3', {}, ARM_NAVN[g]),
+      h('ul', { class: 'kontrol' }, ...armKontrol(m, k, g).map((p) => h('li', { class: p.status }, h('span', { class: 'status', 'aria-label': p.status === 'ok' ? 'opfyldt' : p.status === 'fejl' ? 'ikke opfyldt' : 'oplysning' }, p.status === 'ok' ? '✓' : p.status === 'fejl' ? '✗' : 'i'), ' ', p.tekst, p.ref && h('span', { class: 'ref' }, ` ${p.ref}`)))),
+      h('div', { class: 'armfelter' }, ...armFelter(m, g).map((f) => {
+        const v = laesSti(m, f.sti);
+        return h('label', { title: `${f.min}–${f.max} ${f.enhed}` }, f.navn, ' ',
+          h('input', { type: 'text', inputmode: 'decimal', 'data-armfelt': f.sti, value: v == null ? '' : String(v).replace('.', ','), style: 'width:5em', onchange: (e: Event) => {
+            const inp = e.target as HTMLInputElement, x = Number(inp.value.replace(',', '.'));
+            if (!(inp.value.trim() !== '' && Number.isFinite(x) && x >= f.min && x <= f.max)) { inp.classList.add('ugyldig'); inp.title = `Skal være mellem ${f.min} og ${f.max} ${f.enhed}`; return; }
+            store.aendr((mm) => { saetSti(mm, f.sti, x); });
+          } }), ' ', f.enhed);
+      })));
     return sek;
   }
 

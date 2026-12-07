@@ -94,11 +94,11 @@ export class Store {
     return true;
   }
   /** Ændrer modellen direkte (til tabeller: bolte og laster). */
-  aendr(f: (m: Model) => void): void {
+  aendr(f: (m: Model) => void, noegle: string | null = null): void {
     const model = structuredClone(this.tilstand.model);
     f(model);
     if (JSON.stringify(model) === JSON.stringify(this.tilstand.model)) { this.opdater({ ...this.tilstand, feltfejl: {} }); return; }
-    this.husk();
+    this.husk(noegle);
     this.opdater({ ...beregnTilstand(model, this.tilstand.valgtKombination), feltfejl: {} });
   }
   /** Indlæser en projektfil (JSON-tekst). Ved fatal fejl bevares den nuværende model. */

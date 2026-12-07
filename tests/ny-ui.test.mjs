@@ -339,3 +339,44 @@ test('ny UI: arbejdsgang i trin og skift mellem beregning med og uden ankerarmer
     assert.deepEqual(fejl, []);
   } finally { await browser.close(); }
 });
+
+test('ny UI: armering vælges i 3D, normkrav vises, og et håndtag kan trækkes', { skip: !fs.existsSync(DIST) && 'index.html mangler' }, async () => {
+  const browser = await chromium.launch({ ...LAUNCH, args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    const fejl = [];
+    page.on('pageerror', (e) => fejl.push(String(e)));
+    await page.goto(pathToFileURL(DIST).href);
+    await page.waitForSelector('.hoved');
+    await page.evaluate(() => window.__ny.store.aendr((m) => {
+      m.beton.armering.ankerarmeringTraek = { ...m.beton.armering.ankerarmeringTraek, aktiv: true, antalBoejler: 1, diameter: 12, afstand: 50, daeklagTop: 40, krog: true, foering: 'stoed' };
+    }));
+    await page.click('[data-view="3d"]');
+    await page.waitForSelector('.scene3d canvas');
+    // uden valg: ingen håndtag, og panelet viser kun gruppen som valg
+    assert.equal(await page.locator('.etiket3d.haandtag').count(), 0);
+    await page.click('[data-armvalg3d="traek"]');
+    await page.waitForSelector('.arminsp .kontrol li');
+    assert.ok(await page.locator('.etiket3d.haandtag').count() >= 3);
+    const tekst = await page.locator('.arminsp .kontrol').innerText();
+    assert.match(tekst, /effektiv zone 0,75·hef/);
+    assert.match(tekst, /7\.2\.1\.2\(2\)c/);
+    // træk i x-håndtaget udad: afstanden vokser, og normkravet 0,75·hef bliver brudt
+    const felt = 'beton.armering.ankerarmeringTraek.afstand';
+    await page.waitForFunction((f) => window.__scene3d?.haandtagPos(f), felt);
+    const p0 = await page.evaluate((f) => window.__scene3d.haandtagPos(f), felt);
+    const foer = await page.evaluate(() => window.__ny.store.tilstand.model.beton.armering.ankerarmeringTraek.afstand);
+    await page.mouse.move(p0.x, p0.y); await page.mouse.down();
+    for (let i = 1; i <= 12; i++) { await page.mouse.move(p0.x + i * 12, p0.y - i * 2); await page.waitForTimeout(40); }
+    await page.mouse.up();
+    await page.waitForTimeout(300);
+    const efter = await page.evaluate(() => window.__ny.store.tilstand.model.beton.armering.ankerarmeringTraek.afstand);
+    assert.notEqual(efter, foer, 'x ændres ved træk i håndtaget');
+    // ét træk = ét fortryd-trin
+    await page.evaluate(() => window.__ny.store.fortryd());
+    assert.equal(await page.evaluate(() => window.__ny.store.tilstand.model.beton.armering.ankerarmeringTraek.afstand), foer);
+    // klik på tom plads fravælger
+    await page.mouse.click(10, 10);
+    assert.deepEqual(fejl, []);
+  } finally { await browser.close(); }
+});
