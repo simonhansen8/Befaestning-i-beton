@@ -2,6 +2,8 @@
 import { diag, EN, type Diagnostik } from './diagnostik';
 import { sigmaRkSFi, type BrandModel, type Brandminutter } from './brand';
 import type { KombinationsResultat, Kernemodel } from './kombination';
+import type { Indstillinger } from './settings';
+import type { UdmattelseModel, UdmattelseResultat } from './udmattelse';
 import { alphaGap, flytningsfaktor, kraevetKategori, seismicitet, type SeismikModel } from './seismik';
 
 const D = (p: string) => EN(`Anneks D, ${p}`);
@@ -69,5 +71,24 @@ export function diagnostikSeismik(
     e.push(diag('info', 'seismik-b-forskydning', EN('9.2(3)'), null));
   } else if (s.option === 'a2') e.push(diag('info', 'seismik-a2-forstaerkning', C('C.3(2)'), 'seismik.option'));
   e.push(diag('info', 'seismik-kritiske-zoner', EN('9.2(5)'), null));
+  return e;
+}
+
+const U = (p: string) => EN(p);
+
+/** Udmattelse (kap. 8): forudsætninger, krævede ETA-værdier og partialkoefficienter (DK NA 4.4.1(2), 4.4.2.3). */
+export function diagnostikUdmattelse(m: Kernemodel, u: UdmattelseModel, r: UdmattelseResultat, ind: Indstillinger): Diagnostik[] {
+  const e: Diagnostik[] = [];
+  const x = r.udmattelse;
+  e.push(diag('info', 'udm-forudsaetninger', U('8.1, 8.3'), null, { R: u.R, gammaF: x.gammaF, gammaMs: x.gammaMsFat, gammaMc: x.gammaMcFat, cc: ind.konsekvensklasse }));
+  e.push(diag('info', 'udm-statisk-eftervisning', U('8.1(7)'), null));
+  if (u.gammaMcFat == null) e.push(diag('info', 'udm-gamma-mc-antaget', 'DK NA, 4.4.2.3', 'udmattelse.gammaMcFat', { gamma: x.gammaMcFat }));
+  if (m.plade.hulfrigang === 'stor') e.push(diag('fejl', 'udm-ringspalte', U('8.1(6)'), 'plade.hulfrigang'));
+  if (m.plade.mellemlaeg !== 'ingen') e.push(diag('fejl', 'udm-loeftestang', U('8.1(2)'), 'plade.mellemlaeg'));
+  if (!u.forspaendt) e.push(diag('advarsel', 'udm-forspaending', U('8.1(6)'), 'udmattelse.forspaendt'));
+  for (const id of x.etaMangler) e.push(diag('fejl', 'udm-eta-mangler', U('8.3'), id === 'N_s' ? 'udmattelse.dNRks' : id === 'N_p' ? 'udmattelse.dNRkp' : 'udmattelse.dVRks', { id }));
+  if (m.opstilling.anker.length > 1) e.push(diag('advarsel', 'udm-gruppe-psi', U('Tabel 8.1, 8.2'), 'udmattelse.psiFN'));
+  if (x.betaN > 0 && x.betaV > 0) e.push(diag('advarsel', 'udm-alpha-eta', U('8.3.3'), 'udmattelse.alphaS'));
+  e.push(diag('info', 'udm-prekvalifikation', U('8.1(5)'), null));
   return e;
 }

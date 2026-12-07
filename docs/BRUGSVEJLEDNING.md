@@ -33,7 +33,8 @@ Hver lastkombination har et **tilfælde**:
 Hver kombination eftervises med sit eget tilfælde, og resultatknapperne viser tilfældet.
 
 ## Grænser og vigtige forbehold
-- Dækket: træk (stål, udtrækning/vedhæftning, betonkegle, spaltning, sideudsprængning, armering), forskydning (stål, kantbrud, pry-out, armering), interaktion samt ulykke, brand (Anneks D) og jordskælv (kap. 9, Anneks C) pr. lastkombination.
+- **Udmattelse** (kap. 8): vælg tilfældet *Udmattelse* på en lastkombination; lasten er den karakteristiske øvre værdi Ek,max, nedre værdi er R·Ek,max (0 = pulserende, −1 = vekslende forskydning). Sektionen **Udmattelse** kræver ETA-værdier ΔNRk,s, ΔNRk,p og ΔVRk,s (2·10⁶ cyklusser); betonbrudformer bruger ΔRk = 0,5·Rk. Partialkoefficienter efter DK NA: γF,fat = 1,0 (variationskoefficient ≤ 10 %, op til 1,3 ved 30 %), γMs,fat = 1,26/1,54/1,88 (CC1/2/3), γMc,fat = γC·1,1 (kan overstyres). Interaktion efter (8.1)–(8.3) med αs/αc fra ETA. Ringspalte og løftestang afvises (8.1(2), (6)); den statiske eftervisning laves særskilt (8.1(7)). Beregningen bruger Ek,max og Ek,min i den lineære fordeling; ΔRk for gruppebrudformer tages ved Ek,max.
+- Dækket: træk (stål, udtrækning/vedhæftning, betonkegle, spaltning, sideudsprængning, armering), forskydning (stål, kantbrud, pry-out, armering), interaktion samt ulykke, brand (Anneks D), udmattelse (kap. 8) og jordskælv (kap. 9, Anneks C) pr. lastkombination.
 - Ikke dækket: udmattelse, ankerskinner, ekspansions- og skrueanker.
 - Indstøbte anker uden produktdata: ccr,sp og hmin er **skøn** og markeres som sådan. Hent dem fra produktets ETA.
 - Brudlegemerne i 3D er vejledende idealiseringer, ikke beregningsgrundlag.

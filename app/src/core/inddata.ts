@@ -259,10 +259,10 @@ export function indlaesProjekt(raa: unknown): IndlaesResultat {
     const t = (n: string) => { const v = tal(k[n]); return v === undefined ? 0 : Number.isFinite(v) ? v : (ugyldig.push(n), 0); };
     const as = tal(k.alphaSus);
     const alphaSus = as === undefined ? null : Number.isFinite(as) && as >= 0 && as <= 1 ? as : (ugyldig.push('alphaSus'), null);
-    const out: { navn: string; N: number; Vx: number; Vy: number; Mx: number; My: number; T: number; alphaSus: number | null; tilfaelde?: 'ulykke' | 'brand' | 'jordskaelv'; brandMin?: 30 | 60 | 90 | 120 } = { navn, N: t('N'), Vx: t('Vx'), Vy: t('Vy'), Mx: t('Mx'), My: t('My'), T: t('T'), alphaSus };
+    const out: { navn: string; N: number; Vx: number; Vy: number; Mx: number; My: number; T: number; alphaSus: number | null; tilfaelde?: 'ulykke' | 'brand' | 'jordskaelv' | 'udmattelse'; brandMin?: 30 | 60 | 90 | 120 } = { navn, N: t('N'), Vx: t('Vx'), Vy: t('Vy'), Mx: t('Mx'), My: t('My'), T: t('T'), alphaSus };
     const tf = k.tilfaelde;
     if (tf != null && tf !== 'varig') {
-      if (tf === 'ulykke' || tf === 'brand' || tf === 'jordskaelv') out.tilfaelde = tf; else ugyldig.push('tilfaelde');
+      if (tf === 'ulykke' || tf === 'brand' || tf === 'jordskaelv' || tf === 'udmattelse') out.tilfaelde = tf; else ugyldig.push('tilfaelde');
     }
     if (out.tilfaelde === 'brand') {
       const bm = tal(k.brandMin);
@@ -298,9 +298,21 @@ export function indlaesProjekt(raa: unknown): IndlaesResultat {
     forlaengelse12: boolsk(sm.forlaengelse12, false), straek8d: boolsk(sm.straek8d, false),
   } : undefined;
 
+  // ---- udmattelse (kap. 8)
+  const um = erObj(o.udmattelse) ? o.udmattelse : null;
+  const un = (n: string, v: unknown) => r(`udmattelse.${n}`, v, null, { gt: 0, nullable: true, krit: false });
+  const udmattelse = um ? {
+    R: r('udmattelse.R', um.R, 0, { min: -1, max: 0.99, krit: false }),
+    gammaF: r('udmattelse.gammaF', um.gammaF, 1, { gt: 0, krit: false }), gammaMcFat: un('gammaMcFat', um.gammaMcFat),
+    dNRks: un('dNRks', um.dNRks), dNRkp: un('dNRkp', um.dNRkp), dVRks: un('dVRks', um.dVRks),
+    psiFN: r('udmattelse.psiFN', um.psiFN, 1, { gt: 0, max: 1, krit: false }), psiFV: r('udmattelse.psiFV', um.psiFV, 1, { gt: 0, max: 1, krit: false }),
+    alphaS: r('udmattelse.alphaS', um.alphaS, 1, { gt: 0, krit: false }), alphaC: r('udmattelse.alphaC', um.alphaC, 1, { gt: 0, krit: false }),
+    forspaendt: boolsk(um.forspaendt, false),
+  } : undefined;
+
   const model = {
     version: 1 as const, projekt: erObj(o.projekt) ? o.projekt : {},
-    beton, anker: A, plade, opstilling: { ...u, anker: ankre }, laster, indstillinger: ind, ...(brand ? { brand } : {}), ...(seismik ? { seismik } : {}),
+    beton, anker: A, plade, opstilling: { ...u, anker: ankre }, laster, indstillinger: ind, ...(brand ? { brand } : {}), ...(seismik ? { seismik } : {}), ...(udmattelse ? { udmattelse } : {}),
   } as unknown as IndlaesResultat['model'];
   return { model, diagnostik: d, kritisk };
 }

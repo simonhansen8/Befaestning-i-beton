@@ -129,6 +129,17 @@ export const TEKSTER: Record<string, (d: D) => string> = {
   'brand-flere-sider-hef-for-lille': (d) => `Brand fra flere sider kræver hef ≥ 2,5·a = ${t0(d.kraev)} mm (DK NA, D.1(5)); hef er ${t0(d.hef)} mm.`,
   'brand-armering-ignoreres': () => 'Ankerarmering, kantarmering og spaltningsarmering medregnes ikke under brand (Anneks D dækker dem ikke).',
   'brand-afskalning-ikke-eftervist': () => 'Afskalning af beton under brand (D.1(7)) er ikke eftervist: den skal forhindres med passende foranstaltninger eller indregnes.',
+  // Udmattelse (kap. 8)
+  'udm-forudsaetninger': (d) => `Udmattelse (kap. 8): R = Fmin/Fmax = ${t2(d.R)}; ΔEk = Ek,max − Ek,min; γF,fat = ${t2(d.gammaF)}, γMs,fat = ${t2(d.gammaMs)} (DK NA 4.4.2.3, ${String(d.cc)}), γMc,fat = ${t2(d.gammaMc)}. Betonresistens ΔRk = 0,5·Rk for 2·10⁶ lastcyklusser.`,
+  'udm-statisk-eftervisning': () => 'Udmattelseseftervisningen skal suppleres af den statiske eftervisning (kap. 7) med de statiske laster (8.1(7)).',
+  'udm-gamma-mc-antaget': (d) => `γMc,fat er sat til γC·1,1 = ${t2(d.gamma)} (udmattelsesstyrke af beton, DK NA 4.4.2.3). Angiv en anden værdi under Udmattelse, hvis projektet kræver det.`,
+  'udm-ringspalte': () => 'Ringspalte (stor hulfrigang) er ikke tilladt ved udmattelse (8.1(6)).',
+  'udm-loeftestang': () => 'Kun forskydning uden løftestang er omfattet af udmattelse (8.1(2)); stand-off eller mørtellag kan ikke eftervises her.',
+  'udm-forspaending': () => 'Bekræft, at ankeret har permanent forspænding, og at møtrikken ikke kan løsne sig (8.1(6)).',
+  'udm-eta-mangler': (d) => `Udmattelsesresistensen for ${String(d.id)} mangler (ΔRk fra ETA); brudformen kan ikke eftervises.`,
+  'udm-gruppe-psi': () => 'Gruppe: kontrollér ψF,N og ψF,V i ETA (Tabel 8.1/8.2); 1,0 er kun korrekt, hvis ETA angiver det.',
+  'udm-alpha-eta': () => 'Interaktionseksponenterne αs og αc skal tages fra ETA (8.3.3); 1,0 er et konservativt standardvalg.',
+  'udm-prekvalifikation': () => 'Ankeret skal være kvalificeret for udmattelse i en europæisk teknisk produktspecifikation (8.1(5)).',
   // Seismik (kap. 9, Anneks C)
   'seismik-forudsaetninger': (d) => `Seismisk kombination: option ${d.option}, kategori ${d.kategori}, αgap = ${t2(d.alphaGap)}. Rk,eq = αgap·αeq·R⁰k,eq (C.8); beton regnet revnet; interaktion efter (C.9); partialkoefficienter som vedvarende/midlertidig.`,
   'seismik-eta-mangler': (d) => `Seismiske grundresistenser mangler fra ETA (${d.mangler}); de statiske værdier er brugt. Værdierne skal verificeres mod ankerets ETA for kategori C1/C2.`,

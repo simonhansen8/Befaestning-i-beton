@@ -41,8 +41,8 @@ export interface Indstillinger {
 }
 
 /** Dimensioneringstilfælde for en lastkombination. Seismik regnes med de vedvarende partialkoefficienter (EN 1992-4, 4.4.2.2(2)). */
-export type Tilfaelde = 'varig' | 'ulykke' | 'brand' | 'jordskaelv';
-export const TILFAELDE: readonly Tilfaelde[] = ['varig', 'ulykke', 'brand', 'jordskaelv'];
+export type Tilfaelde = 'varig' | 'ulykke' | 'brand' | 'jordskaelv' | 'udmattelse';
+export const TILFAELDE: readonly Tilfaelde[] = ['varig', 'ulykke', 'brand', 'jordskaelv', 'udmattelse'];
 
 /**
  * Indstillinger for et bestemt dimensioneringstilfælde (vedvarende/midlertidig eller ulykke). Værdier, der er lig vedvarende-standarden
