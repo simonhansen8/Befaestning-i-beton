@@ -129,6 +129,10 @@ export const TEKSTER: Record<string, (d: D) => string> = {
   'brand-flere-sider-hef-for-lille': (d) => `Brand fra flere sider kræver hef ≥ 2,5·a = ${t0(d.kraev)} mm (DK NA, D.1(5)); hef er ${t0(d.hef)} mm.`,
   'brand-armering-ignoreres': () => 'Ankerarmering, kantarmering og spaltningsarmering medregnes ikke under brand (Anneks D dækker dem ikke).',
   'brand-afskalning-ikke-eftervist': () => 'Afskalning af beton under brand (D.1(7)) er ikke eftervist: den skal forhindres med passende foranstaltninger eller indregnes.',
+  // Generelle forudsætninger (7.1)
+  'norm-71-tolerancer': () => 'Kantafstande og afstande mellem ankre skal angives med positive tolerancer alene (7.1(6)); de indtastede mål forudsættes at være mindstemål.',
+  'norm-71-gruppeafstand': () => 'Formlerne for betonbrud i træk og pry-out gælder for afstande ≥ scr,N mellem ydre ankre i nabogrupper og mellem enkeltankre; for kantbrud ≥ 3·c1 (7.1(7)). Kontrollér ved flere adskilte grupper.',
+  'norm-71-opgivne-huller': () => 'Opgivne borehuller, der er fyldt med svindfri mørtel mindst på betonens styrke (≥ 40 N/mm²), kan ses bort fra (7.1(8)).',
   // Udmattelse (kap. 8)
   'udm-forudsaetninger': (d) => `Udmattelse (kap. 8): R = Fmin/Fmax = ${t2(d.R)}; ΔEk = Ek,max − Ek,min; γF,fat = ${t2(d.gammaF)}, γMs,fat = ${t2(d.gammaMs)} (DK NA 4.4.2.3, ${String(d.cc)}), γMc,fat = ${t2(d.gammaMc)}. Betonresistens ΔRk = 0,5·Rk for 2·10⁶ lastcyklusser.`,
   'udm-statisk-eftervisning': () => 'Udmattelseseftervisningen skal suppleres af den statiske eftervisning (kap. 7) med de statiske laster (8.1(7)).',

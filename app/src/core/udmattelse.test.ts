@@ -72,3 +72,12 @@ describe('udmattelse, diagnostik og omfang', () => {
     expect(begge.kombinationer[0]!.tilfaelde).toBe('udmattelse');
   });
 });
+
+describe('generelle forudsætninger (7.1)', () => {
+  it('gruppeafstand og tolerancer meldes som oplysninger ved flere ankre', () => {
+    const m: any = model((x) => { x.laster[0].tilfaelde = undefined; x.opstilling.anker.push({ id: 2, x: 200, y: 0, slids: null }); x.opstilling.type = 'fri'; });
+    const r = beregnProjekt(indlaesProjekt(m).model as never);
+    const koder = r.diagnostik.map((d) => d.kode);
+    expect(koder).toContain('norm-71-tolerancer'); expect(koder).toContain('norm-71-gruppeafstand');
+  });
+});
