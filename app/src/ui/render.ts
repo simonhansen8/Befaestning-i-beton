@@ -323,10 +323,10 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
     const ud = h('div', { class: 'note' });
     const tal = (v: string) => { const x = Number(v.replace(',', '.')); return Number.isFinite(x) ? x : NaN; };
     const opdater = () => {
-      const el = TABEL_C2[sk.type]!;
+      const el = { qa: 1.0, Aa: 3.0 }; // DK NA, C.4.4(1): q_a = 1,0 og A_a = 3,0 (erstatter tabel C.3)
       const r = seismiskKraft({ Wa: sk.Wa * 1e3, gammaA: sk.gammaA, qa: el.qa, agS: sk.agS, zOverH: sk.zH, Aa: el.Aa, avg: sk.avg, S: sk.S });
       const f = (x: number) => (x / 1e3).toFixed(2).replace('.', ',');
-      ud.textContent = `F_a = S_a·W_a·γ_a/q_a = ${f(r.Fa)} kN (S_a = ${r.Sa.toFixed(2).replace('.', ',')}, q_a = ${el.qa}, A_a = ${el.Aa}); lodret F_va = ${f(r.Fva)} kN${r.lodretIgnorerbar ? ' – kan ses bort fra, når a_vg ≤ 2,5 m/s² og tyngden bæres af direkte anlæg (C.4.4(3))' : ''}. Gunstig friktion ignoreres (C.4.3).`;
+      ud.textContent = `F_a = S_a·W_a·γ_a/q_a = ${f(r.Fa)} kN (S_a = ${r.Sa.toFixed(2).replace('.', ',')}, q_a = ${el.qa}, A_a = ${el.Aa}, DK NA C.4.4(1)); lodret F_va = ${f(r.Fva)} kN${r.lodretIgnorerbar ? ' – kan ses bort fra, når a_vg ≤ 2,5 m/s² og tyngden bæres af direkte anlæg (C.4.4(3))' : ''}. Gunstig friktion ignoreres (C.4.3).`;
     };
     const felt = (lbl: string, v: number, saet: (x: number) => void, tip: string) =>
       h('label', { title: tip }, lbl, ' ', h('input', { type: 'text', inputmode: 'decimal', value: String(v).replace('.', ','), style: 'width:5em', onchange: (e: Event) => { const x = tal((e.target as HTMLInputElement).value); if (Number.isFinite(x)) { saet(x); opdater(); } } }));

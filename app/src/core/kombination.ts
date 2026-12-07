@@ -109,7 +109,7 @@ export function beregnKombination(
   // Brand: alle betonbrudformer regnes for revnet C20/25 (D.4.2.2, D.4.2.3, D.4.3.3).
   const fck = brand ? 20 : Math.min(fckRaa, 60);
   const revnet = brand || seis ? true : m.beton.revnet;
-  const NRksFi = brand ? brand.sigma * st.As : null;
+  const NRksFi = brand ? (brand.sigma ?? 0) * st.As : null;
   const Wel0 = (Math.PI * Math.sqrt((4 * st.As) / Math.PI) ** 3) / 32;
   const hefB = m.anker.hef;
   const n0Faktor = brand ? brandKeglefaktor(hefB, brand.minutter) : undefined;
@@ -167,7 +167,7 @@ export function beregnKombination(
   const lof = harLoeftestang(m.plade, m.anker.d);
   const V_s0 = staalbrudForskydning({
     ankre, V: v.V, mulig: v.mulig, F: f.F, NRd_s: N_s.NRd, stor, fuk: st.fuk, As: st.As, duktil: st.duktil, d: m.anker.d, dnom: m.anker.dnom ?? m.anker.d,
-    hef: m.anker.hef, fckRaw: fckRaa, k7: brand ? 1 : m.anker.k7, VRksEta: brand ? NRksFi : seis?.VRksEq ?? m.anker.VRksEta, M0RksEta: brand ? 1.2 * Wel0 * brand.sigma : m.anker.M0RksEta, gammaMsV: p.gammaMsV,
+    hef: m.anker.hef, fckRaw: fckRaa, k7: brand ? 1 : m.anker.k7, VRksEta: brand ? NRksFi : seis?.VRksEq ?? m.anker.VRksEta, M0RksEta: brand ? 1.2 * Wel0 * (brand.sigma ?? 0) : m.anker.M0RksEta, gammaMsV: p.gammaMsV,
     loeftestang: lof.medLoeftestang, afstandTilBeton: m.plade.afstandTilBeton || 0, pladeT: m.plade.t, lastHoejde: m.plade.lasthoejde ?? null, indspaending: m.plade.indspaending,
   });
   const kVs = seisFaktor('V_s');

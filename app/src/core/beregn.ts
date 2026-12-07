@@ -4,7 +4,7 @@ import { fckAf } from './concrete';
 import { diagnostikArmering, diagnostikArmeringsDaeklag, diagnostikKombination, diagnostikValgtArmeringskant } from './diagnostik-kombination';
 import type { Diagnostik } from './diagnostik';
 import { beregnKombination, vaelgArmeringsKant, type KombinationsResultat } from './kombination';
-import { BRANDKLASSER, brandPartialer, sigmaRkSFi, STANDARD_BRAND, type BrandModel, type Brandminutter } from './brand';
+import { BRANDKLASSER, sigmaRkSFi, STANDARD_BRAND, type BrandModel, type Brandminutter } from './brand';
 import { diagnostikBrand, diagnostikSeismik } from './diagnostik-tilfaelde';
 import { STANDARD_SEISMIK, type SeismikModel } from './seismik';
 import type { Last } from './loads';
@@ -76,14 +76,14 @@ export function beregnProjekt(m: Projektmodel): ProjektResultat {
   }
   const global: Tilfaelde = ind.situation === 'ulykke' ? 'ulykke' : 'varig';
   const lk = m.laster.map((l) => ({ last: l as Last, alphaSus: l.alphaSus ?? m.anker.alphaSus, tilfaelde: l.tilfaelde ?? global, brandMin: (l.tilfaelde === 'brand' ? (BRANDKLASSER.includes(l.brandMin as Brandminutter) ? l.brandMin : 60) : null) as Brandminutter | null }));
-  // Partialkoefficienter pr. dimensioneringstilfælde (ulykke: DK NA Tabel 4.1, højre kolonne; brand: Anneks D.2; seismik: som vedvarende, 4.4.2.2(2)).
+  // Partialkoefficienter pr. dimensioneringstilfælde (ulykke og brand: DK NA Tabel 4.1, højre kolonne – DK NA D.2(2) henviser dertil; seismik: som vedvarende, 4.4.2.2(2)).
   const indVarig = indstillingerForSituation(m.indstillinger ?? {}, 'varig');
   const indUlykke = indstillingerForSituation(m.indstillinger ?? {}, 'ulykke');
   const ankerPartial = { type: m.anker.type, fuk: st.fuk, fyk: st.fyk, gammaInstIndlimet: m.anker.gammaInst };
   const pVarig = partialkoefficienter(indVarig, ankerPartial);
   const pTilfaelde = (t: Tilfaelde): { ind: Indstillinger; p: Partialkoefficienter } =>
     t === 'ulykke' ? { ind: indUlykke, p: partialkoefficienter(indUlykke, ankerPartial) }
-      : t === 'brand' ? { ind: indVarig, p: brandPartialer(pVarig) } : { ind: indVarig, p: pVarig };
+      : t === 'brand' ? { ind: indUlykke, p: partialkoefficienter(indUlykke, ankerPartial) } : { ind: indVarig, p: pVarig };
   const brand: BrandModel = { ...STANDARD_BRAND, ...(m.brand ?? {}) };
   const seismik: SeismikModel = { ...STANDARD_SEISMIK, ...(m.seismik ?? {}) };
   // Forskydningsarmeringens kant vælges ud fra de kombinationer, hvor armeringen kan indgå (ikke brand).
@@ -96,7 +96,7 @@ export function beregnProjekt(m: Projektmodel): ProjektResultat {
   if (valgt) modelDiag.push(diagnostikValgtArmeringskant(valgt));
   const kombinationer: KombinationsOutput[] = lk.map((k, index) => {
     const tp = pTilfaelde(k.tilfaelde);
-    const bv = k.tilfaelde === 'brand' ? { minutter: k.brandMin!, sigma: sigmaRkSFi({ staalklasse: m.anker.staalklasse, d: m.anker.d, hef: m.anker.hef, minutter: k.brandMin!, sigmaEta: brand.sigmaRkSFi }).sigma, tauFi: brand.tauRkFi ?? null } : null;
+    const bv = k.tilfaelde === 'brand' ? { minutter: k.brandMin!, sigma: sigmaRkSFi({ staalklasse: m.anker.staalklasse, d: m.anker.d, hef: m.anker.hef, minutter: k.brandMin!, sigmaEta: brand.sigmaRkSFi, brugTabel: brand.brugTabel }).sigma, tauFi: brand.tauRkFi ?? null } : null;
     const r = beregnKombination(mm, st, tp.p, tp.ind, k.last, Ec, k.alphaSus, bv ? { brand: bv } : k.tilfaelde === 'jordskaelv' ? { seismik } : {});
     const diagnostik = [
       ...diagnostikKombination(mm, tp.ind, r, fck, k.alphaSus), ...diagnostikArmering(mm, r),
