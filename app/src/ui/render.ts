@@ -228,7 +228,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
       if ('k' in f) { const n = felt(f, m); if (n) ud.push(n); }
       else if ('custom' in f) {
         if (f.show && !f.show(m)) continue;
-        if (f.custom === 'edges') ud.push(h('div', { class: 'gruppe' }, ...KANTFELTER.map((k) => felt(k, m))), betonBlok(m));
+        if (f.custom === 'edges') ud.push(betonBlok(m), h('details', { class: 'gruppe' }, h('summary', {}, 'Kantafstande c (udledt af sidelængderne – kan også rettes her)'), ...KANTFELTER.map((k) => felt(k, m))));
         else if (f.custom === 'layout') ud.push(opstilling(m));
         else if (f.custom === 'kantvalg') {
           const kr = store.tilstand.resultat?.kombinationer[store.tilstand.valgtKombination ?? 0]?.resultat;
@@ -254,26 +254,33 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
     return ud;
   }
 
-  /** Samme kantafstande set som ren geometri: blokkens mål og referencepunktets forskydning fra midten. Begge visninger læser og skriver de samme fire kantafstande, så de kan ikke modsige hinanden. */
+  /** Betonens sidelængder som primær indtastning. Programmet udleder de fire kantafstande (c) af sidelængderne og boltgruppens placering (forskydning fra midten); kantafstandsfelterne ligger sammenfoldet nedenunder og er den samme model, så de to visninger ikke kan modsige hinanden. Beregningerne bruger fortsat kun kantafstandene. */
   function betonBlok(m: Model): HTMLElement {
     const kt = m.beton.kanter as Record<string, number | null>;
     const tal = (t: string) => { const x = Number(t.replace(',', '.')); return t.trim() !== '' && Number.isFinite(x) ? x : null; };
     const vis = (v: number | null) => (v == null ? '' : String(Math.round(v * 10) / 10).replace('.', ','));
+    const rund = (v: number) => Math.round(v * 10) / 10;
     const akse = (a: 'x' | 'y') => {
       const n = kt[a + 'Neg'] ?? null, p = kt[a + 'Pos'] ?? null, begge = n != null && p != null;
       const B = begge ? n! + p! : null, sh = begge ? (n! - p!) / 2 : 0;
       const saet = (nyB: number | null, nyS: number) => store.aendr((mm) => {
         const k = mm.beton.kanter as Record<string, number | null>;
         if (nyB == null || nyB <= 0) { k[a + 'Neg'] = null; k[a + 'Pos'] = null; return; }
-        k[a + 'Neg'] = Math.round((nyB / 2 + nyS) * 10) / 10; k[a + 'Pos'] = Math.round((nyB / 2 - nyS) * 10) / 10;
+        k[a + 'Neg'] = rund(nyB / 2 + nyS); k[a + 'Pos'] = rund(nyB / 2 - nyS);
       });
+      // Kun én kant angivet: sidelængden fastlægges ved at beholde den kendte kantafstand og placere den modsatte kant.
+      const saetB = (nyB: number | null) => {
+        if (!begge && nyB != null && nyB > 0 && (n != null) !== (p != null)) {
+          store.aendr((mm) => { const k = mm.beton.kanter as Record<string, number | null>; if (n != null) k[a + 'Pos'] = rund(nyB - n); else k[a + 'Neg'] = rund(nyB - p!); });
+        } else saet(nyB, sh);
+      };
       return [
-        h('label', { class: 'felt' }, h('span', {}, `Betonens udstrækning i ${a}`), h('input', { type: 'text', inputmode: 'decimal', placeholder: begge ? '' : 'ubegrænset', value: vis(B), onchange: (e: Event) => saet(tal((e.target as HTMLInputElement).value), sh) }), h('span', { class: 'enhed' }, 'mm')),
-        h('label', { class: 'felt' }, h('span', {}, `Referencepunkt fra midten, ${a}`), h('input', { type: 'text', inputmode: 'decimal', disabled: !begge, value: vis(sh), onchange: (e: Event) => { const v = tal((e.target as HTMLInputElement).value); if (v != null && B != null) saet(B, v); } }), h('span', { class: 'enhed' }, 'mm')),
+        h('label', { class: 'felt' }, h('span', {}, `Sidelængde i ${a}-retning`), h('input', { type: 'text', inputmode: 'decimal', placeholder: begge ? '' : 'ubegrænset', value: vis(B), onchange: (e: Event) => saetB(tal((e.target as HTMLInputElement).value)) }), h('span', { class: 'enhed' }, 'mm')),
+        h('label', { class: 'felt' }, h('span', {}, `Boltgruppens (0,0) fra midten, ${a}`), h('input', { type: 'text', inputmode: 'decimal', disabled: !begge, value: vis(sh), onchange: (e: Event) => { const v = tal((e.target as HTMLInputElement).value); if (v != null && B != null) saet(B, v); } }), h('span', { class: 'enhed' }, 'mm')),
       ];
     };
-    return h('div', { class: 'gruppe' }, h('h4', {}, 'Eller angiv betonens geometri'),
-      h('p', { class: 'note' }, 'Samme oplysninger som kantafstandene ovenfor, blot som blokkens mål. Ændres det ene, opdateres det andet. Positiv forskydning: referencepunktet ligger tættere på +kanten. Tom udstrækning = ingen kant (fri).'),
+    return h('div', { class: 'gruppe' }, h('h4', {}, 'Betonens sidelængder'),
+      h('p', { class: 'note' }, 'Angiv betonens længde og bredde; kantafstandene c fra boltene til kanterne udledes automatisk. Boltgruppens placering: 0 = midt i betonen, positiv værdi = nærmere +kanten. Tom sidelængde = ingen kant (ubegrænset). Tykkelsen h angives herunder.'),
       ...akse('x'), ...akse('y'));
   }
 
