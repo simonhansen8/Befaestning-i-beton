@@ -31,6 +31,10 @@ import { laesTema, naesteTema, saetTema, type Tema } from './autogem';
 import { aendringTekst, etiket, forudsaetning, hvorforTekst } from './forslag-tekster';
 import { tekst } from './tekster';
 import { FEJLTEKST, laesSti, visFelt } from './vaerdi';
+import { STANDARD_FE, type FeIndstilling } from '../fe/byg';
+import { feNoegle, koerFeProjekt, type FeKoersel } from '../fe/koer';
+import { FE_BEGRAENSNINGER, FE_FORKLARING_UI, FE_INTRO, STOP_TEKST, styrendeAnker } from '../fe/tekster';
+import { kurveSvg, planFeSvg, snitFeSvg, FE_FORKLARING } from '../fe/visning';
 
 
 type Barn = (Node | string | null | false | undefined)[];
@@ -146,7 +150,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
   setInterval(() => { void tjekVersion(); }, 600000);
 
   function aabnRapport(): void {
-    const html = rapportHtml(store.tilstand.model, store.tilstand.resultat, build, undefined, { ligninger: medLigninger, detalje: beregningsdetalje });
+    const html = rapportHtml(store.tilstand.model, store.tilstand.resultat, build, undefined, { ligninger: medLigninger, detalje: beregningsdetalje, fe: feResultatNu() });
     const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
     const w = window.open(url, '_blank');
     if (!w) { const a = h('a', { href: url, download: 'anker-rapport.html' }); a.click(); }
@@ -458,10 +462,91 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
     return ud;
   }
 
+  // ── FE-beregning (valgfri, supplerer håndberegningen) ───────────────────────────────────────────────
+  const lagerLaes = (k: string): string | null => { try { return sessionStorage.getItem(k); } catch { return null; } };
+  const lagerSkriv = (k: string, v: string) => { try { sessionStorage.setItem(k, v); } catch { /* ingen lagring */ } };
+  let feTil = lagerLaes('fe-til') === '1';
+  let feInd: FeIndstilling = (() => { try { return { ...STANDARD_FE, ...JSON.parse(lagerLaes('fe-ind') ?? '{}') }; } catch { return { ...STANDARD_FE }; } })();
+  let feKomb: number | null = null;
+  let feRes: FeKoersel | null = null;
+  let feFejl: string | null = null;
+  const feStatus = { koerer: false, tekst: '', afbryd: false };
+  const feKombNu = () => { const r = store.tilstand.resultat; return feKomb != null && r && feKomb < r.kombinationer.length ? feKomb : (r?.styrendeKombination ?? 0); };
+  const feAjour = () => !!feRes && feRes.nogle === feNoegle(store.tilstand.model, feKombNu(), feInd);
+  /** Resultatet, hvis FE er slået til og resultatet passer til den nuværende model (bruges af rapporten). */
+  function feResultatNu(): FeKoersel | null { return feTil && feRes && feAjour() ? feRes : null; }
+  async function startFe() {
+    const r = store.tilstand.resultat; if (!r || feStatus.koerer) return;
+    feStatus.koerer = true; feStatus.afbryd = false; feStatus.tekst = 'Bygger net …'; feFejl = null; draw();
+    try {
+      const res = await koerFeProjekt(store.tilstand.model, r, feKombNu(), feInd, {
+        fremdrift: (p) => { feStatus.tekst = `Trin ${p.trin}, λ = ${p.lambda.toFixed(2)} (største hidtil ${p.peak.toFixed(2)}), ${p.sekunder.toFixed(0)} s`; const n = rod.querySelector('[data-fe-fremdrift]'); if (n) n.textContent = feStatus.tekst; },
+        afbryd: () => feStatus.afbryd,
+        pause: () => new Promise<void>((ok) => setTimeout(ok, 0)),
+      });
+      feRes = res;
+    } catch (e) { feFejl = `FE-beregningen fejlede: ${(e as Error).message}`; }
+    feStatus.koerer = false; draw();
+  }
+  function feKort(): Node {
+    const r = store.tilstand.resultat, m = store.tilstand.model;
+    const felt = (lbl: string, indhold: Node) => h('label', { class: 'fefelt' }, lbl, ' ', indhold);
+    const sel = (v: string, valg: [string, string][], saet: (x: string) => void) => h('select', { disabled: feStatus.koerer, onchange: (e: Event) => { saet((e.target as HTMLSelectElement).value); lagerSkriv('fe-ind', JSON.stringify(feInd)); draw(); } },
+      ...valg.map(([ov, tx]) => h('option', { value: ov, selected: ov === v }, tx)));
+    const ud: Node[] = [
+      h('label', { class: 'feswitch' }, h('input', { type: 'checkbox', checked: feTil, 'data-fe-til': '1', onchange: (e: Event) => { feTil = (e.target as HTMLInputElement).checked; lagerSkriv('fe-til', feTil ? '1' : '0'); draw(); } }), ' Slå FE-beregning til'),
+      h('p', { class: 'note' }, FE_INTRO),
+    ];
+    if (feTil) {
+      if (!r || !r.kombinationer.length) ud.push(h('p', { class: 'note' }, 'Modellen kan ikke beregnes endnu; ret fejlene først.'));
+      else {
+        ud.push(
+          h('div', { class: 'fefelter' },
+            felt('Lastkombination', sel(String(feKombNu()), r.kombinationer.map((k, i) => [String(i), `${k.navn}${i === r.styrendeKombination ? ' (styrende)' : ''}`] as [string, string]), (v) => { feKomb = Number(v); })),
+            felt('Net', sel(feInd.net, [['grov', 'Grov (hurtig, overvurderer)'], ['normal', 'Normal'], ['fin', 'Fin (langsom)']], (v) => { feInd = { ...feInd, net: v as FeIndstilling['net'] }; })),
+            felt('Materialestyrker', sel(feInd.styrker, [['karakteristisk', 'Karakteristiske (f_ck, f_ctk,0,05)'], ['middel', 'Middelværdier (f_cm, f_ctm)']], (v) => { feInd = { ...feInd, styrker: v as FeIndstilling['styrker'] }; }))),
+          h('div', { class: 'ferunde' },
+            feStatus.koerer
+              ? h('button', { type: 'button', onclick: () => { feStatus.afbryd = true; } }, 'Afbryd')
+              : h('button', { type: 'button', class: 'primaer', 'data-fe-koer': '1', onclick: () => { void startFe(); } }, feRes ? 'Kør FE-beregning igen' : 'Kør FE-beregning'),
+            h('span', { class: 'note', 'data-fe-fremdrift': '1' }, feStatus.koerer ? feStatus.tekst : 'Kører kun, når du trykker; ændres modellen, skal den køres igen. „Normal“ tager typisk et halvt til ét minut.')));
+        if (feFejl) ud.push(h('p', { class: 'note fejl', role: 'alert' }, feFejl));
+        if (feRes) ud.push(feResultatVisning(feRes, feAjour()));
+      }
+    }
+    ud.push(h('details', { class: 'febegr' }, h('summary', {}, 'Begrænsninger og validering'), h('ul', {}, ...FE_BEGRAENSNINGER.map((t) => h('li', {}, t))),
+      h('p', { class: 'note' }, 'Validering: se docs/verifikation-fe.md. Brug ikke FE-resultatet til at fravige normens håndberegning.')));
+    void m;
+    return kort('k-fe', 'FE-beregning (valgfri)', feTil ? (feRes ? `λ = ${feRes.resultat.lambda.toFixed(2)}, η<sub>FE</sub> = ${(feRes.sammenligning.etaFe * 100).toFixed(0)} %` : 'slået til') : 'slået fra', ud, feTil);
+  }
+  function feResultatVisning(fe: FeKoersel, ajour: boolean): Node {
+    const r = fe.resultat, s = fe.sammenligning, i = styrendeAnker(fe), A = fe.bygning.input.ankre[i]!;
+    const stang = r.stang.length ? Math.max(...r.stang.map((x) => x.udnyttelse)) : null, flyd = r.stang.filter((x) => x.flyder).length;
+    const proc0 = (u: number) => `${(u * 100).toFixed(u < 0.995 ? 0 : 1).replace('.', ',')} %`;
+    const dk1 = (v: number, d = 2) => v.toFixed(d).replace('.', ',');
+    const svg = (html: string) => h('div', { class: 'fesvg', html });
+    const zPlan = -Math.max(30, 0.5 * Math.abs(A.zBund));
+    return h('div', { class: `feres ${ajour ? '' : 'foraeldet'}`, 'data-fe-res': ajour ? 'ajour' : 'foraeldet' },
+      !ajour && h('p', { class: 'note fejl' }, 'Modellen, kombinationen eller FE-indstillingerne er ændret efter beregningen. Resultatet nedenfor hører til den gamle model; kør FE-beregningen igen.'),
+      h('table', { class: 'fetabel' }, h('tbody', {},
+        h('tr', {}, h('th', {}, `Lastfaktor ved maksimum λ (${fe.kombinationNavn})`), h('td', { class: 'n' }, dk1(s.lambda))),
+        h('tr', {}, h('th', {}, h('span', { html: 'FE-udnyttelse η<sub>FE</sub> = γ<sub>Mc</sub>/λ' })), h('td', { class: `n ${s.etaFe > 1 ? 'bad' : ''}` }, proc0(s.etaFe))),
+        h('tr', {}, h('th', {}, `Håndberegning η (${s.brudformHaand ? (BRUDFORM[s.brudformHaand] ?? s.brudformHaand) : '–'})`), h('td', { class: 'n' }, proc0(s.etaHaand))),
+        s.kapacitetsForhold != null && h('tr', {}, h('th', {}, h('span', { html: 'FE-kapacitet / håndberegnet R<sub>k</sub> (styrende brudform)' })), h('td', { class: 'n' }, dk1(s.kapacitetsForhold))),
+        stang != null && h('tr', {}, h('th', {}, h('span', { html: 'Armering: største σ/f<sub>y</sub>' })), h('td', { class: 'n' }, `${proc0(stang)}${flyd ? ` (${flyd} stykker flyder)` : ''}`)),
+        h('tr', {}, h('th', {}, 'Net'), h('td', { class: 'n' }, `${r.net.elementer.toLocaleString('da-DK')} elementer, fin celle ${r.net.fin.toFixed(0)} mm`)),
+        h('tr', {}, h('th', {}, 'Beregning'), h('td', { class: 'n' }, `${r.trin} trin, ${r.sekunder.toFixed(0)} s, ${STOP_TEKST[r.stop] ?? r.stop}`)))),
+      h('div', { class: 'fegrafer' }, svg(kurveSvg(r)), svg(snitFeSvg(r, fe.bygning.input, 'x', i)), svg(snitFeSvg(r, fe.bygning.input, 'y', i)), svg(planFeSvg(r, fe.bygning.input, zPlan))),
+      h('p', { class: 'note' }, `Snit gennem anker ${A.id}; plan i dybden ${(-zPlan).toFixed(0)} mm. ${FE_FORKLARING}`),
+      h('p', { class: 'note' }, FE_FORKLARING_UI),
+      ...[...fe.bygning.advarsler, ...r.advarsler].map((t) => h('p', { class: 'note fejl' }, t)));
+  }
+
   function kontrolIndhold(): Node[] {
     const r = store.tilstand.resultat;
     return [
       brudTabel(),
+      feKort(),
       ...(r && !r.ok && r.kombinationer.length ? [forslagSektion()] : []),
       diagnostik(),
       h('section', { class: 'res' }, h('h2', {}, 'Rapport'),

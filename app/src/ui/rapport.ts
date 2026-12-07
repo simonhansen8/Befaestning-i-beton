@@ -9,6 +9,8 @@ import { KANTFELTER, SEKTIONER } from './felter';
 import { BRUDFORM } from './render-tekster';
 import type { FeltDef, Model } from './skema-typer';
 import { tekst } from './tekster';
+import type { FeKoersel } from '../fe/koer';
+import { FE_OVERSKRIFT, feSektionHtml } from '../fe/tekster';
 import { laesSti, visFelt } from './vaerdi';
 
 export const esc = (s: unknown): string => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
@@ -49,6 +51,8 @@ export interface RapportValg {
   ligninger?: boolean;
   /** Leverer beregningssporet; uden den kan ligninger ikke medtages. */
   detalje?: (id: string, m: Model, k: KombinationsResultat) => RapportDetalje | null;
+  /** Resultat af den valgfri FE-beregning; medtages som eget afsnit, når det er givet. */
+  fe?: FeKoersel | null;
 }
 
 const KLASSE = (u: number | null | undefined) => (u == null || !Number.isFinite(u) ? (u === Infinity ? 'bad' : 'na') : u > 1 ? 'bad' : u > 0.8 ? 'warn' : 'ok');
@@ -198,6 +202,9 @@ export function rapportHtml(m: Model, r: ProjektResultat | null, build: string, 
       }).join('') + (medLigninger ? '<div class="meta2" style="color:var(--ink3);font-size:8.5pt">Afsnitsnumre er hentet fra programmets henvisninger og er ikke i alle tilfælde kontrolleret mod normteksten (se dokumentationen om sporbarhed).</div>' : '')
     : '';
 
+  /* 5b. FE-beregning (valgfri) */
+  const feSek = valg.fe ? h2(FE_OVERSKRIFT, 'fe') + feSektionHtml(valg.fe, esc) : '';
+
   /* 6. Forudsætninger */
   const forb = h2('Forudsætninger og omfang', 'forudsaetninger') +
     `<div class="forb"><p>Befæstning i beton efter DS/EN 1992-4:2018 og DS/EN 1992-4 DK NA:2024. Statisk/kvasistatisk brudgrænsetilstand.</p><h4>Forudsætninger</h4><ul><li>Laster indtastes som regningsmæssige værdier, inkl. K<sub>FI</sub> ved konsekvensklasse CC3.</li><li>Fodpladen forudsættes stiv (EN 1992-4, 6.2.1(2)); pladen, svejsninger og søjle eftervises separat.</li></ul><h4>Uden for omfang</h4><ul><li>Udmattelse, ankerskinner, ekspansions-/skrue-/underskæringsankre, eftervisning af fodplade og svejsninger samt videreførelse af kræfter i betonelementet.</li></ul></div>`;
@@ -217,7 +224,7 @@ export function rapportHtml(m: Model, r: ProjektResultat | null, build: string, 
   return `<!doctype html><html lang="da"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(projNavn)} – rapport</title><style>${CSS.replace('${FODTEKST}', fod)}</style></head><body>
 <div class="vaerktoej"><button type="button" onclick="window.print()">Udskriv / gem som PDF</button></div>
 <div class="side"><header class="top"><div><h1>${titel}</h1><div class="norm">DS/EN 1992-4:2018 + DS/EN 1992-4 DK NA:2024</div></div><div class="build">${esc(dato)}<br>build ${esc(build)}</div></header>
-${meta}${indhold}${resultat}${inddata}${plan}${kraefter}${eftervis}${forb}${bemSek}
+${meta}${indhold}${resultat}${inddata}${plan}${kraefter}${eftervis}${feSek}${forb}${bemSek}
 <div class="under"><span>${esc(projNavn)}</span><span>Genereret af Ankerberegning EN 1992-4 · build ${esc(build)}</span></div></div>
 </body></html>`;
 }
