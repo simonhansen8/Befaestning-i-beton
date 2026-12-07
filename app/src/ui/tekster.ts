@@ -87,7 +87,7 @@ export const TEKSTER: Record<string, (d: D) => string> = {
   'urevnet-forudsaetning': () => 'Urevnet beton forudsætter at betonen er eftervist urevnet i brugsgrænsetilstand (σL + σR ≤ σadm).',
   'urevnet-ikke-eftervist': (d) => `σL + σR = ${t2(d.sum)} MPa overstiger σadm = ${t2(d.sigmaAdm)} MPa – betonen kan ikke regnes urevnet.`,
   'psi-re-v-hef-for-lille': (d) => `ψre,V = 1,4 kræver hef ≥ 2,5·cnom; her hef = ${t0(d.hef)} mm < ${t0(d['grænse'])} mm.`,
-  'psi-re-v-krav-ikke-opfyldt': () => 'Kravene til kantarmering (bøjleafstand ≤ 100 mm, ⌀ ≥ 12 mm) er ikke opfyldt – ψre,V = 1,0.',
+  'psi-re-v-krav-ikke-opfyldt': () => 'Kravene til kantarmering (bøjleafstand a ≤ 100 mm) er ikke opfyldt – ψre,V = 1,0.',
   'psi-re-v-krav-pr-kant': () => 'Kantarmering er forudsat opfyldt for hver belastet kant.',
   'ankerarmering-traek-forbehold': (d) => `Ankerarmering i træk er medregnet efter EN 1992-4, 7.2.1.2(2)${d.stoed ? ' (med støbefuge)' : ''}, men forudsætning ${d.mangler} er ikke bekræftet. Programmet kontrollerer selv ⌀ ≤ 16 mm, fyk ≤ 600 MPa, afstand ≤ 0,75·hef og l1; resten bekræftes med afkrydsningsfelterne under "Ankerarmering for træk".`,
   'ankerarmering-traek-bekraeftet': (d) => `Forudsætningerne a${d.stoed ? ', e' : ''} og f i EN 1992-4, 7.2.1.2(2) er bekræftet af brugeren.`,

@@ -15,7 +15,7 @@ describe('forudsætninger a/e/f og bøjleafstand', () => {
     m.beton.armering.ankerarmeringTraek.foering = 'ingen'; m.beton.armering.ankerarmeringTraek.bekraeft = { a: true, e: false, f: true };
     expect(kode(m).some((d) => d.kode === 'ankerarmering-traek-bekraeftet')).toBe(true); // e kræves kun ved stød
   });
-  it('bøjleafstanden afgør hvilke bøjler der er inden for 0,5·c1', () => {
+  it('bøjleafstanden er kun tegning: alle bøjler regnes med (ingen 0,5·c1-zone; normen 7.2.2.2(4) stiller intet zonekrav)', () => {
     const m = kopi(); m.beton.kanter.xNeg = 300;
     m.beton.armering.ankerarmeringForskydning = { ...m.beton.armering.ankerarmeringForskydning, aktiv: true, type: 'boejle', antalBoejler: 4, diameter: 10, afstandBoejler: null };
     const v = (mm: any) => { const t = beregnTilstand(mm); const k = t.resultat!.kombinationer[0]!.resultat; return k.armV; };
@@ -25,8 +25,9 @@ describe('forudsætninger a/e/f og bøjleafstand', () => {
     const med = v(m);
     expect(med.boejler!.length).toBe(4);
     expect(med.boejler!.map((b) => b.pos)).toEqual([0, 100, 200, 300]);
-    expect(med.boejler!.filter((b) => b.virksom).length).toBeLessThan(4);
-    expect(med.antalVirksomme).toBeLessThan(alle);
+    expect(med.boejler!.every((b) => b.virksom)).toBe(true);
+    expect(med.antalVirksomme).toBe(alle);
+    expect(med.zone).toBeNull();
   });
 });
 

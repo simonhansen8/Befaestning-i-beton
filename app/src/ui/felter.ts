@@ -788,7 +788,7 @@ export const SEKTIONER: Sektion[] = [
         nullable: true,
         show: (m: Model) =>
               m.beton.revnet && m.beton.armering.kantarmering === "boejler",
-        tip: "Diameter af kantstangen. ψ<sub>re,V</sub> = 1,4 kræver ⌀ ≥ 12 mm. Tomt = ikke dokumenteret → ψ<sub>re,V</sub> = 1,0.",
+        tip: "Diameter af kantstangen. Normen stiller ikke krav til diameteren (7.2.2.5(13)); den bruges til tegningen.",
         ref: "EN 1992-4, 7.2.2.5",
       },
       {
@@ -1201,7 +1201,7 @@ export const SEKTIONER: Sektion[] = [
         nullable: true,
         std: () => "alle regnes med, ⌀+1 under hinanden",
         show: (m: Model) => forskArmeringAktiv(m) && ["boejle", "loekke"].includes(m.beton.armering.ankerarmeringForskydning.type),
-        tip: "Afstand mellem bøjlerne/løkkerne (c/c) ind i elementet fra ankeret, når der vælges flere. Kun bøjler inden for 0,5·c<sub>1</sub> regnes virksomme (programmets fortolkning – skal verificeres mod 7.2.2.6); grå i 3D, hvis uden for. Tomt: alle regnes med og lægges ⌀ + 1 mm under hinanden.",
+        tip: "Afstand mellem bøjlerne/løkkerne (c/c) ind i elementet fra ankeret, når der vælges flere. Afstanden bruges kun til tegningen: alle bøjler/løkker regnes med (normen stiller intet zonekrav, 7.2.2.2(4)). Tomt: alle regnes med og lægges ⌀ + 1 mm under hinanden.",
         ref: "EN 1992-4, 7.2.2.6, Fig. 7.10 b/c",
       },
       {

@@ -97,7 +97,7 @@ export function armKontrol(m: Model, k: any, valg: ArmValg): KontrolPost[] {
         else push('ok', `Stang ved ${dk(b.pos)} mm: inden for 0,75·c₁ og l₁ = ${dk(b.l1)} mm ≥ ${dk(a.l1min ?? 0)} mm`, ref);
       }
     } else if (a?.boejler) {
-      for (const [i, b] of (a.boejler as { pos: number; virksom: boolean }[]).entries()) push(b.virksom ? 'ok' : 'fejl', `${v.type === 'boejle' ? 'Bøjle' : 'Løkke'} ${i + 1} (${dk(b.pos)} mm fra ankeret) inden for 0,5·c₁ = ${dk(a.zone ?? 0)} mm`, 'programmets fortolkning – ikke et eksplicit normkrav (7.2.2.2(4): ingen forankringsdokumentation, kontakt til skaftet)');
+      push('info', `${a.boejler.length} ${v.type === 'boejle' ? 'bøjler' : 'løkker'} med afstand ${dk(v.afstandBoejler ?? 0)} mm – alle regnes med`, 'EN 1992-4, 7.2.2.2(4): ingen zone for bøjler/løkker i normen');
     } else if (a) {
       push(a.virksom ? 'ok' : 'fejl', `${dk(a.antalVirksomme)} virksomme ben pr. anker`, 'EN 1992-4, 7.2.2.2(4), 7.2.2.6.2');
     }
@@ -118,12 +118,12 @@ export function armKontrol(m: Model, k: any, valg: ArmValg): KontrolPost[] {
   // kantarmering (ψre,V): samme krav som beregningen (psiReVMangler) – én post pr. krav
   const a = be.armering, c1 = Math.min(...Object.values((k?.kantbrud?.kanterPr ?? {}) as Record<string, { R: { c1: number } }>).map((x) => x.R.c1), Infinity);
   const mangler = psiReVMangler({ revnet: !!be.revnet, kantarmering: 'boejler', hef, cnom: be.cnom ?? 30, afstand: a.kantarmeringAfstand, diameter: a.kantarmeringDiameter, c1: Number.isFinite(c1) ? c1 : Infinity });
-  const ref = 'EN 1992-4, 7.2.2.5(13)', progRef = 'programmets krav – ikke angivet i 7.2.2.5(13)';
+  const ref = 'EN 1992-4, 7.2.2.5(13)';
   const krav: [string, string][] = [
     ['urevnet', 'Betonen er revnet'], ['hef', `h_ef = ${dk(hef)} mm ≥ 2,5·c_nom = ${dk(2.5 * (be.cnom ?? 30))} mm`], ['a-mangler', 'Bøjleafstand a er angivet'],
-    ['a>100', `a = ${a.kantarmeringAfstand != null ? dk(a.kantarmeringAfstand) : '–'} mm ≤ 100 mm`], ['a>2c1', Number.isFinite(c1) ? `a ≤ 2·c₁ = ${dk(2 * c1)} mm` : 'a ≤ 2·c₁'], ['dia<12', `Kantstang ⌀${a.kantarmeringDiameter != null ? dk(a.kantarmeringDiameter) : '–'} ≥ 12 mm`],
+    ['a>100', `a = ${a.kantarmeringAfstand != null ? dk(a.kantarmeringAfstand) : '–'} mm ≤ 100 mm`], ['a>2c1', Number.isFinite(c1) ? `a ≤ 2·c₁ = ${dk(2 * c1)} mm` : 'a ≤ 2·c₁'], 
   ];
-  for (const [kode, tekst] of krav) if (kode !== 'a>2c1' || Number.isFinite(c1)) push(mangler.includes(kode as never) ? 'fejl' : 'ok', tekst, kode === 'dia<12' ? progRef : kode === 'hef' ? ref + ' (h_ef ≥ 2,5 × dæklaget)' : ref);
+  for (const [kode, tekst] of krav) if (kode !== 'a>2c1' || Number.isFinite(c1)) push(mangler.includes(kode as never) ? 'fejl' : 'ok', tekst, kode === 'hef' ? ref + ' (h_ef ≥ 2,5 × dæklaget)' : ref);
   push(mangler.length ? 'info' : 'ok', mangler.length ? 'ψre,V = 1,0 (kravene er ikke alle opfyldt)' : 'ψre,V = 1,4 (alle krav opfyldt)', ref);
   const bs = a.kantarmeringBredde ?? 150, dkb = a.kantarmeringDiameter;
   if (dkb) push(bs >= 10 * dkb ? 'info' : 'fejl', `Ben ind i elementet ${dk(bs)} mm ${bs >= 10 * dkb ? '≥' : '<'} 10⌀ = ${dk(10 * dkb)} mm`, 'programmets tegnekrav – ikke et normkrav');

@@ -56,8 +56,8 @@ export interface KantbrudResultat {
 }
 
 /** V0, Ac,V, ψs,V, ψh,V for en række ankre ved en kant (7.2.2.5). */
-export type PsiReVMangel = 'urevnet' | 'ingen' | 'hef' | 'a-mangler' | 'a>100' | 'a>2c1' | 'dia<12';
-/** Uopfyldte krav for ψre,V = 1,4 (kantarmering og tætte bøjler, 7.2.2.5); tom liste = ψre,V = 1,4. */
+export type PsiReVMangel = 'urevnet' | 'ingen' | 'hef' | 'a-mangler' | 'a>100' | 'a>2c1';
+/** Uopfyldte krav for ψre,V = 1,4 (7.2.2.5(13): revnet beton, kantarmering, a ≤ 100 mm, a ≤ 2c1, hef ≥ 2,5·dæklag; ingen diameterkrav i normen); tom liste = ψre,V = 1,4. */
 export function psiReVMangler(p: { revnet: boolean; kantarmering: string; hef: number; cnom: number; afstand: number | null; diameter: number | null; c1: number }): PsiReVMangel[] {
   const m: PsiReVMangel[] = [];
   if (!p.revnet) m.push('urevnet');
@@ -65,7 +65,6 @@ export function psiReVMangler(p: { revnet: boolean; kantarmering: string; hef: n
   if (!(p.hef >= 2.5 * p.cnom)) m.push('hef');
   if (p.afstand == null) m.push('a-mangler');
   else { if (!(p.afstand <= 100)) m.push('a>100'); if (!(p.afstand <= 2 * p.c1)) m.push('a>2c1'); }
-  if (!(p.diameter != null && p.diameter >= 12)) m.push('dia<12');
   return m;
 }
 

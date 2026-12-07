@@ -344,7 +344,7 @@ export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<str
           const fore = forreste(gr), bag = bagerste(gr);
           const lo = Math.min(...gr.map(tvaers)) - o, hi = Math.max(...gr.map(tvaers)) + o;
           for (let j = 0; j < antal; j++) {
-            // med bøjleafstand ligger bøjlerne efter hinanden ind i elementet (grå uden for 0,5·c1); ellers ⌀+1 under hinanden
+            // med bøjleafstand ligger bøjlerne efter hinanden ind i elementet ; ellers ⌀+1 under hinanden
             const z = bj ? zs : zs - j * (p + 1), sk = bj ? -bj[j]!.pos : 0, ia = alle || (bj ? !bj[j]!.virksom : false), gruppe = nyGruppe('forskydning');
             // ben fra bag til forkant, to bukkede hjørner (dorn 4⌀/7⌀) og tværstykke; benene fortsætter lbd bagud (forankring uden for brudlegemet)
             const bue = (ca: number, cv: number, a0: number, a1: number): [number, number][] => Array.from({ length: N + 1 }, (_, i) => [ca + Rb * Math.cos(a0 + ((a1 - a0) * i) / N), cv + Rb * Math.sin(a0 + ((a1 - a0) * i) / N)]);
@@ -430,8 +430,8 @@ export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<str
           // samme krav som beregningen (edgebreakout.ts); c1 fra beregningen for kanten, hvis den er regnet (evt. reduceret c1 i smalle elementer)
           const kand = k?.kantbrud?.kanterPr?.[e2.navn as 'xNeg'];
           const mangler = psiReVMangler({ revnet: !!be.revnet, kantarmering: 'boejler', hef, cnom: c, afstand: a, diameter: dkb, c1: kand?.R?.c1 ?? c1 });
-          const tekstM: Record<string, string> = { urevnet: 'betonen er urevnet', hef: `hef < 2,5·cnom = ${dk(2.5 * c, 0)} mm`, 'a>100': 'a > 100 mm', 'a>2c1': 'a > 2·c1', 'dia<12': '⌀ < 12 mm', 'a-mangler': 'a ikke angivet', ingen: 'ingen kantarmering' };
-          dele.push({ type: 'tekst', pos: P(t0 + a, s1, zt0 - 40), tekst: `krav ψre,V = 1,4 (revnet beton, kantstang ⌀ ≥ 12 mm, a ≤ 100 mm og a ≤ 2·c1 = ${dk(2 * (kand?.R?.c1 ?? c1), 0)} mm, hef ≥ 2,5·cnom)${mangler.length ? ` IKKE opfyldt: ${mangler.map((x) => tekstM[x] ?? x).join(', ')} – ψre,V = 1,0` : ' (opfyldt)'}` });
+          const tekstM: Record<string, string> = { urevnet: 'betonen er urevnet', hef: `hef < 2,5·cnom = ${dk(2.5 * c, 0)} mm`, 'a>100': 'a > 100 mm', 'a>2c1': 'a > 2·c1', 'a-mangler': 'a ikke angivet', ingen: 'ingen kantarmering' };
+          dele.push({ type: 'tekst', pos: P(t0 + a, s1, zt0 - 40), tekst: `krav ψre,V = 1,4 (revnet beton, kantarmering, a ≤ 100 mm og a ≤ 2·c1 = ${dk(2 * (kand?.R?.c1 ?? c1), 0)} mm, hef ≥ 2,5·cnom)${mangler.length ? ` IKKE opfyldt: ${mangler.map((x) => tekstM[x] ?? x).join(', ')} – ψre,V = 1,0` : ' (opfyldt)'}` });
         }
       }
     }

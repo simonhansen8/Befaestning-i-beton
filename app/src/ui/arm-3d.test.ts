@@ -67,9 +67,9 @@ describe('modellering af armering i 3D', () => {
     expect(fv.find((p) => p.tekst.startsWith('Kantstang langs kanten mangler'))!.status).toBe('fejl');
     const kv = armKontrol(m, k, 'kant');
     expect(kv.find((p) => p.tekst.startsWith('a = 150'))!.status).toBe('fejl');
-    expect(kv.find((p) => p.tekst.startsWith('Kantstang ⌀10'))!.status).toBe('fejl');
+    expect(kv.some((p) => p.tekst.includes('≥ 12 mm'))).toBe(false);
     expect(kv.find((p) => p.tekst.startsWith('ψre,V = 1,0'))).toBeTruthy();
-    m.beton.armering.kantarmeringAfstand = 100; m.beton.armering.kantarmeringDiameter = 12;
+    m.beton.armering.kantarmeringAfstand = 100;
     expect(armKontrol(m, res(m).resultat, 'kant').find((p) => p.tekst.startsWith('ψre,V'))!.tekst).toContain('1,4');
     const sf = scene(m, 'forskydning').dele as any[], sk = scene(m, 'kant').dele as any[];
     expect(sf.filter((x) => x.type === 'haandtag').map((x) => x.felt)).toEqual(expect.arrayContaining(['beton.armering.ankerarmeringForskydning.daekToAkse', 'beton.armering.ankerarmeringForskydning.afstand']));
