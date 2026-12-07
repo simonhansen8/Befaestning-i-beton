@@ -21,6 +21,7 @@ import { rapportHtml, rapportTekst } from './rapport';
 import { hulfrigangsDiameter } from '../core/validering';
 import { drejOpstilling90, genererAnkre, tilpasPlade, MOENSTRE, type MoensterParam } from '../core/opstilling';
 import { BRUDFORM, MOENSTER_NAVN, PARAM_NAVN } from './render-tekster';
+import { seismiskKraft, TABEL_C2 } from '../core/seismik';
 import { beregnForslag, type ForslagResultat, type SpecResultat } from '../core/forslag';
 import { saetSti } from '../core/sti';
 import { REPO, danskTid, hentSeneste, vurderVersion, type AjourStatus } from './ajour';
@@ -243,6 +244,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
           const t = tilpasPlade(m.opstilling.anker, hulfrigangsDiameter(m.anker.d), m.plade.bx, m.plade.by);
           ud.push(h('div', { class: 'note' }, 'Boltene har for lidt kant til fodpladen. ', h('button', { type: 'button', title: 'Forstørrer pladen, så alle bolte har mindst 1,2·d0 fra hulkant til pladekant', onclick: () => store.aendr((mm) => { const n = tilpasPlade(mm.opstilling.anker, hulfrigangsDiameter(mm.anker.d), mm.plade.bx, mm.plade.by); mm.plade.bx = n.bx; mm.plade.by = n.by; }) }, `Tilpas plade til boltene (${t.bx} × ${t.by} mm)`)));
         }
+        else if (f.custom === 'seismikKraft') ud.push(seismikKraft());
         else if (f.custom === 'naReset') ud.push(h('button', { onclick: () => store.aendr((mm) => { mm.indstillinger = standardModel().indstillinger; }) }, 'Nulstil til DK NA-standard'));
       } else if ('sub' in f || 'note' in f) {
         if (f.show && !f.show(m)) continue;
@@ -314,7 +316,29 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
       h('button', { onclick: () => store.aendr((mm) => { const n = mm.opstilling.anker.length; mm.opstilling.anker.push({ id: n + 1, x: 0, y: 0, slids: null }); mm.opstilling.type = 'fri'; }) }, '+ Tilføj bolt'));
   }
 
-  const TILFAELDE_VALG: [string, string][] = [['varig', 'Vedvarende/midl.'], ['ulykke', 'Ulykke'], ['brand', 'Brand']];
+  const TILFAELDE_VALG: [string, string][] = [['varig', 'Vedvarende/midl.'], ['ulykke', 'Ulykke'], ['brand', 'Brand'], ['jordskaelv', 'Jordskælv']];
+  // Hjælper til Anneks C.4: seismisk kraft på ikke-bærende elementer (type B). Rent regneværktøj; resultatet indtastes som last.
+  const sk = { Wa: 1, gammaA: 1, agS: 0.1, zH: 1, type: 5, avg: 0, S: 1 };
+  function seismikKraft(): HTMLElement {
+    const ud = h('div', { class: 'note' });
+    const tal = (v: string) => { const x = Number(v.replace(',', '.')); return Number.isFinite(x) ? x : NaN; };
+    const opdater = () => {
+      const el = TABEL_C2[sk.type]!;
+      const r = seismiskKraft({ Wa: sk.Wa * 1e3, gammaA: sk.gammaA, qa: el.qa, agS: sk.agS, zOverH: sk.zH, Aa: el.Aa, avg: sk.avg, S: sk.S });
+      const f = (x: number) => (x / 1e3).toFixed(2).replace('.', ',');
+      ud.textContent = `F_a = S_a·W_a·γ_a/q_a = ${f(r.Fa)} kN (S_a = ${r.Sa.toFixed(2).replace('.', ',')}, q_a = ${el.qa}, A_a = ${el.Aa}); lodret F_va = ${f(r.Fva)} kN${r.lodretIgnorerbar ? ' – kan ses bort fra, når a_vg ≤ 2,5 m/s² og tyngden bæres af direkte anlæg (C.4.4(3))' : ''}. Gunstig friktion ignoreres (C.4.3).`;
+    };
+    const felt = (lbl: string, v: number, saet: (x: number) => void, tip: string) =>
+      h('label', { title: tip }, lbl, ' ', h('input', { type: 'text', inputmode: 'decimal', value: String(v).replace('.', ','), style: 'width:5em', onchange: (e: Event) => { const x = tal((e.target as HTMLInputElement).value); if (Number.isFinite(x)) { saet(x); opdater(); } } }));
+    opdater();
+    return h('details', { class: 'gruppe' }, h('summary', {}, 'Hjælp: seismisk last på ikke-bærende element (Anneks C.4)'),
+      h('p', { class: 'note' }, 'Beregner F_a = S_a·W_a·γ_a/q_a efter (C.3) med q_a og A_a fra Tabel C.2 (anbefalet metode). Lasten fordeles på elementets tyngdepunkt og indtastes derefter som designlast i en kombination med tilfældet Jordskælv. Nationale regler i EN 1998-1 NA kan afvige.'),
+      h('label', {}, 'Element ', h('select', { onchange: (e: Event) => { sk.type = Number((e.target as HTMLSelectElement).value); opdater(); } }, ...TABEL_C2.map((x, i) => h('option', { value: String(i), selected: i === sk.type }, x.navn)))),
+      felt('W_a [kN]', sk.Wa, (x) => { sk.Wa = x; }, 'Elementets vægt'), felt('γ_a', sk.gammaA, (x) => { sk.gammaA = x; }, 'Vigtighedsfaktor for elementet'),
+      felt('α·S', sk.agS, (x) => { sk.agS = x; }, 'ag·S/g'), felt('z/H', sk.zH, (x) => { sk.zH = x; }, 'Niveau over fundament / bygningshøjde (0–1)'),
+      felt('a_vg [m/s²]', sk.avg, (x) => { sk.avg = x; }, 'Lodret designgrundacceleration'), felt('S', sk.S, (x) => { sk.S = x; }, 'Jordfaktor'), ud);
+  }
+
   function laster(m: Model): HTMLElement {
     const kol = [['N', 'N [kN]', 1e3], ['Vx', 'Vx [kN]', 1e3], ['Vy', 'Vy [kN]', 1e3], ['Mx', 'Mx [kNm]', 1e6], ['My', 'My [kNm]', 1e6], ['T', 'T [kNm]', 1e6]] as const;
     return h('div', { class: 'tabel' },
@@ -414,16 +438,16 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
           onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); valgtBrud = valgtBrud === b.id ? null : b.id; if (valgtBrud) visning = '3d'; draw(); } } },
           h('td', {}, h('code', {}, b.id), ' ', BRUDFORM[b.id] ?? ''),
           h('td', {}, b.Ed ? kN(b.Ed) : ''), h('td', {}, b.Rd ? kN(b.Rd) : ''),
-          h('td', {}, h('div', { class: 'bar' }, h('div', { class: `fyld ${b.udnyttelse! > 1 ? 'over' : ''}`, style: `width:${Math.min(100, b.udnyttelse! * 100)}%` }), h('span', {}, proc(b.udnyttelse)))))))), detaljePanel(k.resultat, rk, k.tilfaelde === 'brand' ? k.brandMin : null));
+          h('td', {}, h('div', { class: 'bar' }, h('div', { class: `fyld ${b.udnyttelse! > 1 ? 'over' : ''}`, style: `width:${Math.min(100, b.udnyttelse! * 100)}%` }), h('span', {}, proc(b.udnyttelse)))))))), detaljePanel(k.resultat, rk, k.tilfaelde === 'brand' ? k.brandMin : null, k.tilfaelde === 'jordskaelv'));
   }
 
-  function detaljePanel(kr: NonNullable<typeof store.tilstand.resultat>['kombinationer'][number]['resultat'], rk: Brudform[], brandMin: number | null = null): Node | null {
+  function detaljePanel(kr: NonNullable<typeof store.tilstand.resultat>['kombinationer'][number]['resultat'], rk: Brudform[], brandMin: number | null = null, seismisk = false): Node | null {
     if (!valgtBrud || !rk.some((b) => b.id === valgtBrud)) return null;
-    if (brandMin != null) {
+    if (brandMin != null || seismisk) {
       const b = rk.find((x) => x.id === valgtBrud)!;
       return h('div', { class: 'brudpanel' },
-        h('h3', {}, `${b.id} ${BRUDFORM[b.id] ?? ''} – brand R${brandMin}`.trim()), h('div', { class: 'ref' }, 'EN 1992-4, Anneks D'),
-        h('p', { class: 'note' }, `E_d = ${kN(b.Ed)} kN, R_k = ${kN(b.Rk)} kN, R_d = R_k/γM,fi = ${kN(b.Rd)} kN. Resistenserne følger formlerne (D.1)–(D.11); beregningsvisningen for kold tilstand vises ikke for brand.`),
+        h('h3', {}, `${b.id} ${BRUDFORM[b.id] ?? ''} – ${seismisk ? 'seismik' : `brand R${brandMin}`}`.trim()), h('div', { class: 'ref' }, seismisk ? 'EN 1992-4, kap. 9 og Anneks C' : 'EN 1992-4, Anneks D'),
+        h('p', { class: 'note' }, `E_d = ${kN(b.Ed)} kN, R_k = ${kN(b.Rk)} kN, R_d = R_k/γM = ${kN(b.Rd)} kN. ${seismisk ? 'R_k er den seismiske resistens R_k,eq = α_gap·α_eq·R⁰_k,eq (C.8, Tabel C.3); beregningen af R⁰_k vises under de vedvarende kombinationer.' : 'Resistenserne følger formlerne (D.1)–(D.11); beregningsvisningen for kold tilstand vises ikke for brand.'}`),
         h('button', { onclick: () => { valgtBrud = null; draw(); } }, 'Fjern valg'));
     }
     const dt = beregningsdetalje(valgtBrud, store.tilstand.model, kr);

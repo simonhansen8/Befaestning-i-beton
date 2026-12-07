@@ -285,9 +285,20 @@ export function indlaesProjekt(raa: unknown): IndlaesResultat {
     tauRkFi: r('brand.tauRkFi', br.tauRkFi, null, { gt: 0, nullable: true, krit: false }),
   } : undefined;
 
+  // ---- seismik (kap. 9, Anneks C)
+  const sm = erObj(o.seismik) ? o.seismik : null;
+  const sn = (n: string, v: unknown) => r(`seismik.${n}`, v, null, { gt: 0, nullable: true, krit: false });
+  const seismik = sm ? {
+    option: vaelg(sm.option, ['a1', 'a2', 'b'] as const, 'a2'), kategori: vaelg(sm.kategori, ['C1', 'C2', 'ingen'] as const, 'C2'),
+    forbindelse: vaelg(sm.forbindelse, ['A', 'B'] as const, 'B'), vigtighed: vaelg(sm.vigtighed, ['I', 'II', 'III', 'IV'] as const, 'II'),
+    agS: sn('agS', sm.agS), NRksEq: sn('NRksEq', sm.NRksEq), NRkpEq: sn('NRkpEq', sm.NRkpEq), VRksEq: sn('VRksEq', sm.VRksEq), tauRkEq: sn('tauRkEq', sm.tauRkEq),
+    hulFyldt: boolsk(sm.hulFyldt, false), deltaNreq: sn('deltaNreq', sm.deltaNreq), deltaNeq: sn('deltaNeq', sm.deltaNeq), deltaVreq: sn('deltaVreq', sm.deltaVreq), deltaVeq: sn('deltaVeq', sm.deltaVeq),
+    forlaengelse12: boolsk(sm.forlaengelse12, false), straek8d: boolsk(sm.straek8d, false),
+  } : undefined;
+
   const model = {
     version: 1 as const, projekt: erObj(o.projekt) ? o.projekt : {},
-    beton, anker: A, plade, opstilling: { ...u, anker: ankre }, laster, indstillinger: ind, ...(brand ? { brand } : {}),
+    beton, anker: A, plade, opstilling: { ...u, anker: ankre }, laster, indstillinger: ind, ...(brand ? { brand } : {}), ...(seismik ? { seismik } : {}),
   } as unknown as IndlaesResultat['model'];
   return { model, diagnostik: d, kritisk };
 }

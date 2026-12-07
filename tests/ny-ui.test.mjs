@@ -277,3 +277,23 @@ test('ny UI: tilfælde pr. lastkombination (ulykke og brand) vælges i lasttabel
     assert.deepEqual(fejl, []);
   } finally { await browser.close(); }
 });
+
+test('ny UI: jordskælv viser seismiksektionen og regner med αeq/αgap', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const page = await browser.newPage();
+    const fejl = [];
+    page.on('pageerror', (e) => fejl.push(String(e)));
+    await page.goto(pathToFileURL(DIST).href);
+    await page.waitForSelector('.hoved');
+    assert.equal(await page.locator('details.sektion summary:has-text("Seismik")').count(), 0);
+    await page.locator('details.sektion:has(summary:has-text("Laster")) tbody tr').first().locator('select').first().selectOption('jordskaelv');
+    await page.waitForSelector('details.sektion summary:has-text("Seismik")');
+    assert.equal(await page.evaluate(() => window.__ny.store.tilstand.resultat.kombinationer[0].tilfaelde), 'jordskaelv');
+    assert.ok((await page.locator('.kombi button').first().innerText()).includes('(jordskælv)'));
+    await page.locator('details.sektion summary:has-text("Seismik")').click();
+    await page.locator('select[data-felt="seismik.option"]').selectOption('b');
+    assert.ok(await page.evaluate(() => window.__ny.store.tilstand.resultat.kombinationer[0].resultat.brudformer.some((b) => b.id === 'S_b')));
+    assert.deepEqual(fejl, []);
+  } finally { await browser.close(); }
+});
