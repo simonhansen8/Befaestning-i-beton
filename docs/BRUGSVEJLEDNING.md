@@ -4,8 +4,9 @@ Programmet eftervise indstøbte bolte og indlimede gevindstænger i beton efter 
 
 ## Kom i gang
 1. Åbn `index.html`. Knappen **Eksempel** indlæser en komplet sag, så du kan se, hvordan den er bygget op.
-2. Udfyld sektionerne fra top til bund: **Anker**, **Opstilling** (bolte og mønstre), **Beton**, **Plade**, **Laster** og **Nationale parametre**. Feltfejl vises ved feltet, og modellen ændres ikke, før værdien er gyldig.
-3. Resultatet opdateres løbende til højre: samlet udnyttelse, styrende brudform og en tabel med alle brudformer. Vælg lastkombination med knapperne over tabellen.
+2. Programmet er opbygget som en arbejdsgang i fem trin (trinlinjen øverst; Forrige/Næste nederst): **1 Geometri** (anker, opstilling, fodplade, beton og kanter), **2 Materialer** (beton, ankerstål og produkt/ETA), **3 Armering**, **4 Laster** (lastkombinationer, brand/udmattelse/jordskælv og nationale parametre) og **5 Kontrol** (brudformer, justeringsforslag, bemærkninger og rapport). Røde og gule mærker på et trin viser fejl og advarsler, der hører til det. Feltfejl vises ved feltet, og modellen ændres ikke, før værdien er gyldig.
+3. 3D-visningen (eller plan/snit) og det løbende resultat står altid til højre: samlet udnyttelse, styrende brudform og lastkombination. Klik på en brudform under trin 5 for at se den i 3D og følge beregningen.
+   **Med og uden ankerarmering:** to store knapper (øverst i resultatet og under trin 3) skifter mellem at eftervise ankrene uden ankerarmering og med. Begge tilfælde viser deres største udnyttelse, så de kan sammenlignes med det samme. Indstillingerne for ankerarmering bevares, når du skifter tilbage; træk og forskydning kan slås til/fra hver for sig under trin 3.
 4. Er resultatet ikke ok, vises **justeringsforslag** (fx større hef, betonklasse eller armering). **Anvend** ændrer modellen, og forslagene regnes om.
 
 ## Indlimede anker

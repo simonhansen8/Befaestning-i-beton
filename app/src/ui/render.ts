@@ -4,7 +4,7 @@ import type { Diagnostik } from '../core/diagnostik';
 import { standardModel } from '../core/indlaes';
 import { KANTFELTER, SEKTIONER } from './felter';
 import type { FeltDef, Felt, Model, Sektion } from './skema-typer';
-import type { Store } from './state';
+import { beregnTilstand, type Store } from './state';
 import { plantegningSvg, PLAN_FORKLARING } from './plantegning';
 import { byg3d } from './model3d';
 import { armUdvid, saetArmUdvid } from './skema-hjaelp';
@@ -114,7 +114,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
     // Bevar rulleposition (side og resultatpanel), så en rettelse ikke hopper til toppen
     const sideX = window.scrollX, sideY = window.scrollY;
     const outputTop = rod.querySelector('.output')?.scrollTop ?? 0;
-    rod.replaceChildren(topbar(), h('main', { class: 'layout' }, h('div', { class: 'input' }, ...sektioner()), h('div', { class: 'output' }, resultat(), ...(store.tilstand.resultat && !store.tilstand.resultat.ok && store.tilstand.resultat.kombinationer.length ? [forslagSektion()] : []), tegning(), diagnostik())));
+    rod.replaceChildren(topbar(), trinlinje(), h('main', { class: 'layout' }, h('div', { class: 'input', 'data-trinpanel': trin }, ...trinPanel()), h('div', { class: 'output' }, resultatStribe(), tegning())));
     const nyOutput = rod.querySelector('.output');
     if (nyOutput) nyOutput.scrollTop = outputTop;
     window.scrollTo(sideX, sideY);
@@ -143,13 +143,20 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
   setTimeout(() => { void tjekVersion(); }, 0);
   setInterval(() => { void tjekVersion(); }, 600000);
 
+  function aabnRapport(): void {
+    const html = rapportHtml(store.tilstand.model, store.tilstand.resultat, build, undefined, { ligninger: medLigninger, detalje: beregningsdetalje });
+    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const w = window.open(url, '_blank');
+    if (!w) { const a = h('a', { href: url, download: 'anker-rapport.html' }); a.click(); }
+  }
+
   function topbar(): HTMLElement {
     const fil = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e: Event) => {
       const f = (e.target as HTMLInputElement).files?.[0];
       if (f) store.indlaesTekst(await f.text());
     } });
     return h('header', { class: 'top' },
-      h('h1', {}, 'Ankerberegning ', h('small', {}, 'EN 1992-4 · ny kodebase')),
+      h('h1', {}, 'Ankerberegning ', h('small', {}, 'Betonmodul · EN 1992-4')),
       h('div', { class: 'knapper' },
         h('button', { onclick: () => store.indlaesTekst(JSON.stringify(standardModel(new Date().toISOString().slice(0, 10)))) }, 'Eksempel'),
         h('button', { onclick: () => fil.click() }, 'Åbn …'), fil,
@@ -159,12 +166,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
           const a = h('a', { href: URL.createObjectURL(new Blob([store.tilJson()], { type: 'application/json' })), download: 'anker-projekt.json' });
           a.click(); URL.revokeObjectURL(a.href);
         } }, 'Gem'),
-        h('button', { class: 'primaer', onclick: () => {
-          const html = rapportHtml(store.tilstand.model, store.tilstand.resultat, build, undefined, { ligninger: medLigninger, detalje: beregningsdetalje });
-          const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-          const w = window.open(url, '_blank');
-          if (!w) { const a = h('a', { href: url, download: 'anker-rapport.html' }); a.click(); }
-        } }, 'Rapport'),
+        h('button', { class: 'primaer', onclick: aabnRapport }, 'Rapport'),
         h('label', { class: 'adv', title: 'Tag ligninger med i rapporten: formler, normhenvisninger og indsatte værdier pr. brudform' }, h('input', { type: 'checkbox', 'data-rapport-ligninger': '1', checked: medLigninger, onchange: (e: Event) => { medLigninger = (e.target as HTMLInputElement).checked; try { localStorage.setItem('rapport.ligninger', medLigninger ? '1' : '0'); } catch { /* ingen lagring */ } } }), ' Med ligninger'),
         h('button', { title: 'Kopiér en kort tekstrapport til udklipsholderen', onclick: () => { void kopierRapport(); } }, 'Kopiér rapport'),
         h('button', { onclick: indsaetDialog }, 'Indsæt JSON'),
@@ -207,7 +209,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
       h('div', { class: 'ref' }, f.ref));
   }
 
-  function fraSkema(s: Sektion, m: Model): Node[] {
+  function fraSkema(s: Sektion, m: Model, filter?: (f: Felt) => boolean): Node[] {
     const ud: Node[] = [];
     // ankerarmeringens indstillinger ligger i en gruppe, der kan foldes ud/ind uden at armeringen slås til eller fra
     let grp: 'T' | 'V' | null = null, grpNoder: Node[] = [];
@@ -216,6 +218,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
       grp = null; grpNoder = [];
     };
     for (const f of s.fields ?? ([] as Felt[])) {
+      if (filter && !filter(f)) continue;
       if ('sub' in f && (f.sub === 'Ankerarmering for forskydning' || f.sub === 'Ankerarmering for træk')) { luk(); }
       if ('k' in f && (f.k === 'beton.armering.ankerarmeringTraek.aktiv' || f.k === 'beton.armering.ankerarmeringForskydning.aktiv')) {
         const g = f.k.includes('Traek') ? 'T' : 'V';
@@ -363,13 +366,146 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
       h('button', { onclick: () => store.aendr((mm) => { mm.laster.push({ navn: `LK${mm.laster.length + 1}`, N: 0, Vx: 0, Vy: 0, Mx: 0, My: 0, T: 0, alphaSus: null }); }) }, '+ Tilføj lastkombination'));
   }
 
-  function sektioner(): HTMLElement[] {
+  // ── Arbejdsgang i trin: geometri → materialer → armering → laster → kontrol ──────────────────────────
+  // Hvert trin viser de felter, der hører til; visningen til højre (3D/plan/snit) og det løbende resultat er altid synlige.
+  type TrinId = 'geometri' | 'materialer' | 'armering' | 'laster' | 'kontrol';
+  const TRIN: { id: TrinId; no: string; titel: string; tekst: string }[] = [
+    { id: 'geometri', no: '1', titel: 'Geometri', tekst: 'Anker, opstilling, fodplade og beton' },
+    { id: 'materialer', no: '2', titel: 'Materialer', tekst: 'Beton, ankerstål og produkt (ETA)' },
+    { id: 'armering', no: '3', titel: 'Armering', tekst: 'Beregning med eller uden ankerarmering' },
+    { id: 'laster', no: '4', titel: 'Laster', tekst: 'Lastkombinationer, tilfælde og nationale parametre' },
+    { id: 'kontrol', no: '5', titel: 'Kontrol', tekst: 'Resultater, brudformer og rapport' },
+  ];
+  let trin: TrinId = (() => { try { const v = sessionStorage.getItem('trin') as TrinId | null; return TRIN.some((t) => t.id === v) ? v! : 'geometri'; } catch { return 'geometri'; } })();
+  const saetTrin = (t: TrinId) => { trin = t; try { sessionStorage.setItem('trin', t); } catch { /* ingen lagring */ } draw(); window.scrollTo(0, 0); };
+
+  const ANKER_GEO = new Set(['type', 'd', 'gevind', 'As', 'hef', 'hovedForm', 'dh', 'hovedSide', 'th']);
+  /** Hvilket trin et felt (diagnosernes sti) hører til. */
+  function trinFor(felt: string | null | undefined): TrinId {
+    if (!felt) return 'kontrol';
+    if (felt.startsWith('opstilling') || felt.startsWith('plade')) return 'geometri';
+    if (felt.startsWith('anker.')) return ANKER_GEO.has(felt.slice(6)) ? 'geometri' : 'materialer';
+    if (felt.startsWith('beton.armering')) return 'armering';
+    if (felt === 'beton.h' || felt === 'beton.cnom' || felt.startsWith('beton.kanter')) return 'geometri';
+    if (felt.startsWith('beton')) return 'materialer';
+    if (/^(laster|brand|udmattelse|seismik|indstillinger)/.test(felt)) return 'laster';
+    return 'kontrol';
+  }
+
+  function trinlinje(): HTMLElement {
+    const ds = store.tilstand.diagnostik;
+    const antal = (t: TrinId, niv: string) => ds.filter((d) => d.niveau === niv && trinFor(d.felt) === t).length;
+    const r = store.tilstand.resultat;
+    return h('nav', { class: 'trinlinje', 'aria-label': 'Arbejdsgang' }, ...TRIN.map((t) => {
+      const f = antal(t.id, 'fejl'), a = antal(t.id, 'advarsel');
+      const ikke = t.id === 'kontrol' && r && !r.ok && r.tilstand !== 'fejl';
+      return h('button', { type: 'button', class: `trin ${trin === t.id ? 'aktiv' : ''}`, 'data-trin': t.id, 'aria-current': trin === t.id ? 'step' : null, title: t.tekst, onclick: () => saetTrin(t.id) },
+        h('span', { class: 'trinnr' }, t.no), h('span', { class: 'trintekst' }, h('b', {}, t.titel), h('small', {}, t.tekst)),
+        f > 0 ? h('span', { class: 'badge fejl', title: `${f} fejl` }, String(f)) : ikke ? h('span', { class: 'badge fejl', title: 'Ikke opfyldt' }, '!') : a > 0 ? h('span', { class: 'badge advarsel', title: `${a} advarsler` }, String(a)) : null);
+    }));
+  }
+
+  /** Kort (sammenfoldelig gruppe) i et trin. Åben som standard; brugerens valg huskes. */
+  const kort = (id: string, titel: string, resume: string, indhold: Node[], aaben = true) =>
+    h('details', { class: 'sektion', open: sessionStorageGet(id, aaben), ontoggle: (e: Event) => sessionStorageSet(id, (e.target as HTMLDetailsElement).open) },
+      h('summary', {}, h('b', {}, titel), ' ', h('span', { class: 'resume', html: resume })), h('div', { class: 'indhold' }, ...indhold));
+  const sekt = (id: string) => SEKTIONER.find((s) => s.id === id)!;
+  const erKey = (f: Felt, ...k: string[]) => 'k' in f && k.includes(f.k);
+
+  /** Fejl og advarsler, der hører til det aktuelle trin. */
+  function trinNoter(): Node | null {
+    const ds = store.tilstand.diagnostik.filter((d) => d.niveau !== 'info' && trinFor(d.felt) === trin);
+    if (!ds.length) return null;
+    return h('div', { class: 'trinnoter' }, ...ds.map((d) => h('div', { class: `trinnote ${d.niveau}`, onclick: () => d.felt && rod.querySelector<HTMLElement>(`[data-felt="${CSS.escape(d.felt)}"]`)?.focus() },
+      h('b', {}, d.niveau === 'fejl' ? 'Fejl' : 'Advarsel'), ' ', tekst(d), d.paragraf && h('span', { class: 'ref' }, ` ${d.paragraf}`))));
+  }
+
+  function trinPanel(): Node[] {
     const m = store.tilstand.model;
-    const mk = (id: string, titel: string, resume: string, indhold: Node[], aaben = false) =>
-      h('details', { class: 'sektion', open: aaben || sessionStorageGet(id), ontoggle: (e: Event) => sessionStorageSet(id, (e.target as HTMLDetailsElement).open) },
-        h('summary', {}, h('b', {}, titel), ' ', h('span', { class: 'resume', html: resume })), h('div', { class: 'indhold' }, ...indhold));
-    return SEKTIONER.filter((s) => !s.show || s.show(m)).map((s) => mk(s.id, `${s.no}. ${s.title}`, s.summary(m),
-      s.custom === 'layout' ? [opstilling(m)] : s.custom === 'loads' ? [laster(m)] : [...(s.id === 'anker' ? [produktPraeset()] : []), ...fraSkema(s, m)], s.id === 'anker' || s.id === 'laster'));
+    const ud: Node[] = [];
+    const t = TRIN.find((x) => x.id === trin)!, i = TRIN.indexOf(t);
+    ud.push(h('div', { class: 'trinhoved' }, h('h2', {}, `${t.no}. ${t.titel}`), h('span', { class: 'note' }, t.tekst)));
+    if (trin === 'armering') ud.push(armeringsvalg(true));
+    const noter = trinNoter(); if (noter) ud.push(noter);
+    if (trin === 'geometri') {
+      const anker = sekt('anker'), staal = anker.fields!.findIndex((f) => erKey(f, 'anker.staalklasse'));
+      const geo = (f: Felt) => anker.fields!.indexOf(f) < staal;
+      ud.push(
+        kort('g-anker', 'Anker', anker.summary(m), fraSkema(anker, m, geo)),
+        kort('g-opstilling', 'Opstilling', sekt('opstilling').summary(m), [opstilling(m)]),
+        kort('g-plade', 'Fodplade', sekt('plade').summary(m), fraSkema(sekt('plade'), m)),
+        kort('g-beton', 'Beton og kanter', `h = ${m.beton.h} mm`, fraSkema(sekt('beton'), m, (f) => erKey(f, 'beton.h', 'beton.cnom') || ('custom' in f && f.custom === 'edges'))));
+    } else if (trin === 'materialer') {
+      const anker = sekt('anker'), staal = anker.fields!.findIndex((f) => erKey(f, 'anker.staalklasse'));
+      const mat = (f: Felt) => anker.fields!.indexOf(f) >= staal;
+      ud.push(
+        kort('m-beton', 'Beton', String(m.beton.klasse), fraSkema(sekt('beton'), m, (f) => !(erKey(f, 'beton.h', 'beton.cnom') || ('custom' in f && f.custom === 'edges')))),
+        kort('m-anker', 'Ankerstål og produkt', `${m.anker.staalklasse}${m.anker.produkt ? ' · ' + m.anker.produkt : ''}`, [produktPraeset(), ...fraSkema(anker, m, mat)]));
+    } else if (trin === 'armering') {
+      ud.push(kort('a-armering', 'Armering', sekt('armering').summary(m), fraSkema(sekt('armering'), m)));
+    } else if (trin === 'laster') {
+      ud.push(kort('l-laster', 'Laster', sekt('laster').summary(m), [laster(m)]));
+      for (const id of ['brand', 'udmattelse', 'seismik']) { const s = sekt(id); if (!s.show || s.show(m)) ud.push(kort('l-' + id, s.title, s.summary(m), fraSkema(s, m), false)); }
+      ud.push(kort('l-na', sekt('na').title, sekt('na').summary(m), fraSkema(sekt('na'), m), false));
+    } else {
+      ud.push(...kontrolIndhold());
+    }
+    ud.push(h('div', { class: 'trinnav' },
+      h('button', { type: 'button', class: 'forrige', disabled: i === 0, onclick: () => saetTrin(TRIN[i - 1]!.id) }, `← ${TRIN[i - 1]?.titel ?? ''}`),
+      h('button', { type: 'button', class: 'naeste', disabled: i === TRIN.length - 1, onclick: () => saetTrin(TRIN[i + 1]!.id) }, `${TRIN[i + 1]?.titel ?? ''} →`)));
+    return ud;
+  }
+
+  function kontrolIndhold(): Node[] {
+    const r = store.tilstand.resultat;
+    return [
+      brudTabel(),
+      ...(r && !r.ok && r.kombinationer.length ? [forslagSektion()] : []),
+      diagnostik(),
+      h('section', { class: 'res' }, h('h2', {}, 'Rapport'),
+        h('p', { class: 'note' }, 'Rapporten viser inddata, resultater pr. lastkombination og – hvis valgt i værktøjslinjen – ligninger med normhenvisninger.'),
+        h('button', { type: 'button', onclick: aabnRapport }, 'Åbn rapport')),
+    ];
+  }
+
+  // ── Beregning med og uden ankerarmering ────────────────────────────────────────────────────────────
+  const huskArm = { T: true, V: true };
+  const armAktiv = (m: Model) => ({ T: !!m.beton.armering.ankerarmeringTraek.aktiv, V: !!m.beton.armering.ankerarmeringForskydning.aktiv });
+  const medArm = (m: Model) => { const a = armAktiv(m); return a.T || a.V; };
+  /** Skifter mellem beregning uden ankerarmering (begge slået fra) og med (de sidst brugte slået til). Parametrene bevares, så skiftet kan fortrydes. */
+  function saetArmTilstand(med: boolean): void {
+    store.aendr((mm) => {
+      const a = mm.beton.armering, T = a.ankerarmeringTraek, V = a.ankerarmeringForskydning;
+      if (med) {
+        if (!T.aktiv && !V.aktiv) { if (!huskArm.T && !huskArm.V) { huskArm.T = true; huskArm.V = true; } T.aktiv = huskArm.T; V.aktiv = huskArm.V; }
+      } else {
+        if (T.aktiv || V.aktiv) { huskArm.T = !!T.aktiv; huskArm.V = !!V.aktiv; }
+        T.aktiv = false; V.aktiv = false;
+      }
+    });
+  }
+  let sammenlign: { sig: string; uden: number | null; med: number | null; udenOk: boolean; medOk: boolean } | null = null;
+  function sammenlignArm() {
+    const m = store.tilstand.model, sig = JSON.stringify(m);
+    if (sammenlign?.sig === sig) return sammenlign;
+    const kopi = (med: boolean) => {
+      const x = structuredClone(m), a = x.beton.armering;
+      if (med) { const nu = armAktiv(m), bruge = nu.T || nu.V ? nu : huskArm.T || huskArm.V ? huskArm : { T: true, V: true }; a.ankerarmeringTraek.aktiv = bruge.T; a.ankerarmeringForskydning.aktiv = bruge.V; }
+      else { a.ankerarmeringTraek.aktiv = false; a.ankerarmeringForskydning.aktiv = false; }
+      const r = beregnTilstand(x).resultat; return { u: r?.maksUdnyttelse ?? null, ok: !!r?.ok };
+    };
+    const u = kopi(false), s = kopi(true);
+    sammenlign = { sig, uden: u.u, med: s.u, udenOk: u.ok, medOk: s.ok };
+    return sammenlign;
+  }
+  function armeringsvalg(stor: boolean): HTMLElement {
+    const m = store.tilstand.model, med = medArm(m), c = sammenlignArm(), a = armAktiv(m);
+    const valg = (erMed: boolean, tit: string, u: number | null, ok: boolean) => h('button', { type: 'button', 'data-armvalg': erMed ? 'med' : 'uden', class: `armvalg ${med === erMed ? 'valgt' : ''}`, 'aria-pressed': String(med === erMed), onclick: () => saetArmTilstand(erMed) },
+      h('span', { class: 'armtit' }, tit), h('span', { class: `armu ${u == null ? '' : ok ? 'ok' : 'ikke-ok'}` }, u == null ? '–' : `${proc(u)} ${ok ? '✓' : '✗'}`));
+    return h('div', { class: `armskift ${stor ? 'armstor' : ''}`, 'data-armskift': med ? 'med' : 'uden' },
+      stor && h('p', { class: 'note' }, 'Vælg, om ankrene eftervises uden eller med ankerarmering (EN 1992-4, 7.2.1.2 og 7.2.2.2). Tallene viser største udnyttelse i hvert tilfælde, så de to kan sammenlignes med det samme.'),
+      h('div', { class: 'armvalgrække' }, valg(false, 'Uden ankerarmering', c.uden, c.udenOk), valg(true, 'Med ankerarmering', c.med, c.medOk)),
+      stor && h('p', { class: 'note' }, med ? `Aktiv: ${[a.T ? 'træk' : '', a.V ? 'forskydning' : ''].filter(Boolean).join(' og ')}. Slå træk og forskydning til/fra under hver ankerarmering nedenfor.` : 'Ankerarmering indgår ikke i beregningen. Indstillingerne nedenfor bevares og tages i brug, når du vælger „Med ankerarmering“.'));
   }
 
   type Valg = 'ingen' | 'hilti' | 'eget';
@@ -420,18 +556,27 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
           : 'Vælg et produkt for at udfylde produktdata fra ETA\'en, eller indtast værdierne selv i felterne nedenfor.'));
   }
 
-  function resultat(): HTMLElement {
+  /** Løbende resultat, altid synligt ved siden af visningen: samlet udnyttelse, lastkombination og valg med/uden ankerarmering. */
+  function resultatStribe(): HTMLElement {
+    const t = store.tilstand, r = t.resultat;
+    if (!r || !r.kombinationer[t.valgtKombination ?? 0]) return h('section', { class: 'res stribe' }, h('p', { class: 'note' }, 'Modellen kan ikke beregnes – ret fejlene i trinnene til venstre.'), armeringsvalg(false));
+    return h('section', { class: 'res stribe' },
+      h('div', { class: `hoved ${r.ok ? 'ok' : 'ikke-ok'}` },
+        h('span', { class: 'stor' }, proc(r.maksUdnyttelse)),
+        h('span', {}, r.ok ? 'Opfyldt' : r.tilstand === 'fejl' ? 'Ikke eftervist – se fejl' : 'Ikke opfyldt'),
+        r.styrendeBrudform && h('span', { class: 'sub' }, `styrende: ${BRUDFORM[r.styrendeBrudform] ?? r.styrendeBrudform} (${r.kombinationer[r.styrendeKombination!]!.navn})`)),
+      armeringsvalg(false),
+      h('div', { class: 'kombi' }, ...r.kombinationer.map((c, i) => h('button', { class: i === t.valgtKombination ? 'valgt' : '', onclick: () => store.vaelgKombination(i) }, `${c.navn}${c.tilfaelde === 'brand' ? ` (R${c.brandMin})` : c.tilfaelde === 'ulykke' ? ' (ulykke)' : c.tilfaelde === 'jordskaelv' ? ' (jordskælv)' : c.tilfaelde === 'udmattelse' ? ' (udmattelse)' : ''} · ${proc(c.maksUdnyttelse)}`))));
+  }
+
+  function brudTabel(): HTMLElement {
     const t = store.tilstand, r = t.resultat;
     const k = r?.kombinationer[t.valgtKombination ?? 0];
     if (!r || !k) return h('section', { class: 'res' }, h('h2', {}, 'Resultat'), h('p', { class: 'note' }, 'Modellen kan ikke beregnes – ret fejlene nedenfor.'));
     const rk: Brudform[] = k.resultat.brudformer.filter((b) => b.relevant && b.udnyttelse != null);
     return h('section', { class: 'res' },
-      h('h2', {}, 'Resultat'),
-      h('div', { class: `hoved ${r.ok ? 'ok' : 'ikke-ok'}` },
-        h('span', { class: 'stor' }, proc(r.maksUdnyttelse)),
-        h('span', {}, r.ok ? 'Opfyldt' : r.tilstand === 'fejl' ? 'Ikke eftervist – se fejl' : 'Ikke opfyldt'),
-        r.styrendeBrudform && h('span', { class: 'sub' }, `styrende: ${BRUDFORM[r.styrendeBrudform] ?? r.styrendeBrudform} (${r.kombinationer[r.styrendeKombination!]!.navn})`)),
-      h('div', { class: 'kombi' }, ...r.kombinationer.map((c, i) => h('button', { class: i === t.valgtKombination ? 'valgt' : '', onclick: () => store.vaelgKombination(i) }, `${c.navn}${c.tilfaelde === 'brand' ? ` (R${c.brandMin})` : c.tilfaelde === 'ulykke' ? ' (ulykke)' : c.tilfaelde === 'jordskaelv' ? ' (jordskælv)' : c.tilfaelde === 'udmattelse' ? ' (udmattelse)' : ''} · ${proc(c.maksUdnyttelse)}`))),
+      h('h2', {}, `Brudformer – ${k.navn}`),
+      h('p', { class: 'note' }, 'Klik på en brudform for at se den i 3D og følge beregningen trin for trin.'),
       h('table', { class: 'brud' }, h('thead', {}, h('tr', {}, h('th', {}, 'Brudform'), h('th', {}, 'Ed [kN]'), h('th', {}, 'Rd [kN]'), h('th', {}, 'Udnyttelse'))),
         h('tbody', {}, ...rk.map((b) => h('tr', { class: `${b.id === k.styrendeBrudform ? 'styrende' : ''} valgbar ${b.id === valgtBrud ? 'valgt' : ''}`, tabindex: '0', title: 'Klik for at se brudformen i 3D og beregningen', 'data-brud': b.id,
           onclick: () => { valgtBrud = valgtBrud === b.id ? null : b.id; if (valgtBrud) visning = '3d'; draw(); },
@@ -505,7 +650,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
     return sek;
   }
 
-  let visning: 'plan' | 'snit' | '3d' = 'plan';
+  let visning: 'plan' | 'snit' | '3d' = '3d';
   let snitAkse: SnitAkse = 'x';
   let scene3d: Scene3D | null = null;
   let visBrud = false;
@@ -568,5 +713,5 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
   draw();
 }
 
-function sessionStorageGet(id: string): boolean { try { return sessionStorage.getItem('sek-' + id) === '1'; } catch { return false; } }
+function sessionStorageGet(id: string, std = false): boolean { try { const v = sessionStorage.getItem('sek-' + id); return v == null ? std : v === '1'; } catch { return std; } }
 function sessionStorageSet(id: string, v: boolean): void { try { sessionStorage.setItem('sek-' + id, v ? '1' : '0'); } catch { /* ingen lagring */ } }
