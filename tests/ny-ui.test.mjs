@@ -380,3 +380,36 @@ test('ny UI: armering vælges i 3D, normkrav vises, og et håndtag kan trækkes'
     assert.deepEqual(fejl, []);
   } finally { await browser.close(); }
 });
+
+test('ny UI: FE-beregning er slået fra som standard, kan slås til og køres (grov net)', { timeout: 280000 }, async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const page = await browser.newPage();
+    const fejl = [];
+    page.on('pageerror', (e) => fejl.push(String(e)));
+    await page.goto(pathToFileURL(DIST).href);
+    await page.waitForSelector('.hoved');
+    // et enkelt anker i træk i en stor betonblok (hurtigt at beregne)
+    await page.evaluate(() => window.__ny.store.aendr((m) => {
+      m.opstilling.anker = [{ id: 1, x: 0, y: 0, slids: null }]; m.plade.bx = 200; m.plade.by = 200; m.anker.hef = 100;
+      m.beton.kanter = { xNeg: null, xPos: null, yNeg: null, yPos: null }; m.beton.h = 500;
+      m.laster = [{ navn: 'T', N: 40000, Vx: 0, Vy: 0, Mx: 0, My: 0, T: 0, alphaSus: 0 }];
+    }));
+    await page.click('[data-trin="kontrol"]');
+    // standard: fra, og normens resultat er uændret af, at FE findes
+    await page.waitForSelector('[data-fe-til]', { state: 'attached' });
+    assert.equal(await page.isChecked('[data-fe-til]'), false);
+    assert.equal(await page.locator('[data-fe-koer]').count(), 0);
+    await page.evaluate(() => document.querySelector('[data-fe-til]').click());
+    await page.waitForSelector('[data-fe-koer]');
+    await page.selectOption('.fefelter select >> nth=1', 'grov');
+    await page.click('[data-fe-koer]');
+    await page.waitForSelector('[data-fe-res="ajour"]', { timeout: 260000 });
+    const tekst = await page.textContent('[data-fe-res]');
+    assert.match(tekst, /Lastfaktor/);
+    // en ændring af modellen gør resultatet forældet
+    await page.evaluate(() => window.__ny.store.aendr((m) => { m.laster[0].N = 80000; }));
+    await page.waitForSelector('[data-fe-res="foraeldet"]');
+    assert.deepEqual(fejl, []);
+  } finally { await browser.close(); }
+});

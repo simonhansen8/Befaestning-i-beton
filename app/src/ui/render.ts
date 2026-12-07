@@ -527,10 +527,11 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
     const svg = (html: string) => h('div', { class: 'fesvg', html });
     const zPlan = -Math.max(30, 0.5 * Math.abs(A.zBund));
     return h('div', { class: `feres ${ajour ? '' : 'foraeldet'}`, 'data-fe-res': ajour ? 'ajour' : 'foraeldet' },
+      !r.paalidelig && h('p', { class: 'note fejl', role: 'alert' }, 'Resultatet er ikke pålideligt (se advarslen nederst). Prøv et finere net, eller brug kun håndberegningen.'),
       !ajour && h('p', { class: 'note fejl' }, 'Modellen, kombinationen eller FE-indstillingerne er ændret efter beregningen. Resultatet nedenfor hører til den gamle model; kør FE-beregningen igen.'),
       h('table', { class: 'fetabel' }, h('tbody', {},
         h('tr', {}, h('th', {}, `Lastfaktor ved maksimum λ (${fe.kombinationNavn})`), h('td', { class: 'n' }, dk1(s.lambda))),
-        h('tr', {}, h('th', {}, h('span', { html: 'FE-udnyttelse η<sub>FE</sub> = γ<sub>Mc</sub>/λ' })), h('td', { class: `n ${s.etaFe > 1 ? 'bad' : ''}` }, proc0(s.etaFe))),
+        h('tr', {}, h('th', {}, h('span', { html: 'FE-udnyttelse η<sub>FE</sub> = γ<sub>Mc</sub>/λ' })), h('td', { class: `n ${!r.paalidelig || s.etaFe > 1 ? 'bad' : ''}` }, r.paalidelig ? proc0(s.etaFe) : 'ikke pålidelig')),
         h('tr', {}, h('th', {}, `Håndberegning η (${s.brudformHaand ? (BRUDFORM[s.brudformHaand] ?? s.brudformHaand) : '–'})`), h('td', { class: 'n' }, proc0(s.etaHaand))),
         s.kapacitetsForhold != null && h('tr', {}, h('th', {}, h('span', { html: 'FE-kapacitet / håndberegnet R<sub>k</sub> (styrende brudform)' })), h('td', { class: 'n' }, dk1(s.kapacitetsForhold))),
         stang != null && h('tr', {}, h('th', {}, h('span', { html: 'Armering: største σ/f<sub>y</sub>' })), h('td', { class: 'n' }, `${proc0(stang)}${flyd ? ` (${flyd} stykker flyder)` : ''}`)),

@@ -77,6 +77,8 @@ export interface FeResultat {
   ankerKraft: { id: number; aksial: number; tvaer: number }[];
   stop: 'maksimum-overskredet' | 'ingen-kapacitet-tilbage' | 'trin-graense' | 'tid' | 'afbrudt' | 'mekanisme';
   advarsler: string[];
+  /** λ i første trin (første revne) og om resultatet er pålideligt: falsk, hvis kapaciteten stiger uden grænse efter første revne (nettet for groft til at danne en brudflade) eller maksimum ikke er nået. */
+  forsteRevne: number; paalidelig: boolean;
   /** Antal lineære løsninger og CG-iterationer i alt. */
   loesninger: number; iterationer: number;
 }
@@ -698,7 +700,12 @@ export async function koerFE(inp: FeInput, valg: FeValg = {}): Promise<FeResulta
     }
     return { id: A.id, dybde: dyb, radius: rad, naarKant: kant };
   });
+  const forste = kurve[0]?.lambda ?? peak;
+  let paalidelig = true;
+  if (peak > 3.5 * forste) { paalidelig = false; advarsler.push(`Kapaciteten stiger til ${(peak / forste).toFixed(1).replace('.', ',')} gange første-revne-lasten uden at give efter: nettet er for groft til at danne en brudflade (spændingslåsning). Resultatet er ikke pålideligt; brug et finere net.`); }
+  else if (stop === 'tid' || stop === 'trin-graense' || peakTrin >= trin - 3) { paalidelig = false; advarsler.push('Maksimum blev ikke nået, før beregningen stoppede; kapaciteten er mindst det viste (nedre skøn) og ikke pålidelig som bæreevne.'); }
   return {
+    forsteRevne: forste, paalidelig,
     lambda: peak, kurve, net: { nx: S.nx, ny: S.ny, nz: S.nz, xs: S.xs, ys: S.ys, zs: S.zs, elementer: nE, frihedsgrader: S.nDof, fin: hFin },
     skade: s0.skade, stang: s0.stang, vedhaeftningSluppet: s0.lagt, trin: peakTrin, sekunder: sek(), skadeAnker, ankerKraft: s0.akr, stop, advarsler, loesninger: loes, iterationer: iter,
   };

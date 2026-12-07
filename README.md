@@ -9,3 +9,5 @@ Beregningsprogram til eftervisning af indstøbte bolte og indlimede anker i beto
 - Tests: [tests/README.md](tests/README.md)
 
 Udvikling: kildekode i `app/` (TypeScript + Vite). `npm test` kører alle tests; `npm run publicer -- ÅÅÅÅ-MM-DD.N` bygger og opdaterer `index.html`.
+
+Valgfri FE-beregning (supplerende, ikke normmetode): se `docs/verifikation-fe.md`.

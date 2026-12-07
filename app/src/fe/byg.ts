@@ -11,8 +11,15 @@ export type Netfinhed = 'grov' | 'normal' | 'fin';
 export type Styrker = 'karakteristisk' | 'middel';
 export interface FeIndstilling { net: Netfinhed; styrker: Styrker; maxSekunder: number }
 export const STANDARD_FE: FeIndstilling = { net: 'normal', styrker: 'karakteristisk', maxSekunder: 240 };
-/** Fin celle i forhold til største hef: grov ≈ hef/3, normal ≈ hef/4,2, fin ≈ hef/6 (mindst 8 mm). */
-export const NETDELER: Record<Netfinhed, number> = { grov: 3, normal: 4.2, fin: 6 };
+/** Fin celle i forhold til største hef: grov ≈ hef/3,5, normal ≈ hef/4,5, fin ≈ hef/6 (mindst 8 mm). */
+export const NETDELER: Record<Netfinhed, number> = { grov: 3.5, normal: 4.5, fin: 6 };
+
+/** Løsermiljø pr. netfinhed: grov = få, grove trin (hurtig overblik), fin = små trin og flere tænder (langsom, mere nøjagtig). */
+export const SOLVER_VALG: Record<Netfinhed, { tolerance: number; tandAntal: number; cgTol: number }> = {
+  grov: { tolerance: 0.1, tandAntal: 3, cgTol: 1e-3 },
+  normal: { tolerance: 0.05, tandAntal: 4, cgTol: 1e-3 },
+  fin: { tolerance: 0.03, tandAntal: 5, cgTol: 1e-4 },
+};
 
 export interface FeBygning { input: FeInput; hefMax: number; stangAntal: number; kombination: string; advarsler: string[]; gammaMc: number; ankerNavne: number[]; materiale: FeMateriale; ind: FeIndstilling }
 
