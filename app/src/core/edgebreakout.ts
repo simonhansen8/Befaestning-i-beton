@@ -26,6 +26,8 @@ export interface KantInput {
   fordeling: ForskydningsFordeling;
   stor: boolean; forresteRaekkeTol: number; gammaMcV: number; cnom: number;
   kantarmering: string; kantarmeringAfstand: number | null; kantarmeringDiameter: number | null;
+  /** Faktor på V⁰Rk,c (brand, EN 1992-4 D.4.3.3: 0,25 op til 90 min, 0,20 derover). */
+  v0Faktor?: number;
   /** Kant dækket af ankerarmering for forskydning (7.2.2.6): række udelades. */
   daekket?: { kant: KantNavn; ids: number[] } | null;
 }
@@ -67,7 +69,7 @@ export function psiReVMangler(p: { revnet: boolean; kantarmering: string; hef: n
   return m;
 }
 
-export function kantGeometri(p: { kanter: Partial<Kanter>; fck: number; revnet: boolean; hef: number; dnom: number; h: number }, kant: KantNavn, row: Anker[], c1org: number): KantGeometri {
+export function kantGeometri(p: { kanter: Partial<Kanter>; fck: number; revnet: boolean; hef: number; dnom: number; h: number; v0Faktor?: number }, kant: KantNavn, row: Anker[], c1org: number): KantGeometri {
   const [lo, hi] = udstraekningLangsKant(kant, p.kanter);
   const T = row.map((a) => koordLangsKant(a, kant));
   const c2a = Math.min(...T) - lo, c2b = hi - Math.max(...T);
@@ -82,7 +84,7 @@ export function kantGeometri(p: { kanter: Partial<Kanter>; fck: number; revnet: 
   const k9 = p.revnet ? K9.cr : K9.ucr;
   if (!(c1 > 0)) return { c1, smal, c2a, c2b, s2max, lf, k9, alpha: 0, beta: 0, V0: 0, A0: 0, Ac: 0, Lv: 0, Hv: 0, pS: 1, pH: 1, iv: { fra: 0, til: 0, segmenter: [], laengde: 0 } };
   const alpha = 0.1 * Math.sqrt(lf / c1), beta = 0.1 * (p.dnom / c1) ** 0.2;
-  const V0 = k9 * p.dnom ** alpha * lf ** beta * Math.sqrt(p.fck) * c1 ** 1.5;
+  const V0 = k9 * p.dnom ** alpha * lf ** beta * Math.sqrt(p.fck) * c1 ** 1.5 * (p.v0Faktor ?? 1);
   const A0 = 4.5 * c1 * c1;
   const iv = intervalUnion(T, 1.5 * c1, lo, hi);
   const Hv = Math.min(1.5 * c1, p.h);
@@ -106,7 +108,7 @@ export function kantbrud(p: KantInput): KantbrudResultat {
   const forFjerne: KantNavn[] = [];
   const daekkede: KantKandidat[] = [];
   const dd = p.daekket ? new Set(p.daekket.ids) : null;
-  const geo = { kanter: p.kanter, fck: p.fck, revnet: p.revnet, hef: p.hef, dnom: p.dnom, h: p.h };
+  const geo = { kanter: p.kanter, fck: p.fck, revnet: p.revnet, hef: p.hef, dnom: p.dnom, h: p.h, v0Faktor: p.v0Faktor };
   const idx = (a: Anker) => ankre.indexOf(a as never);
 
   const kandidat = (D: Kantdef, row: Anker[], dist: ForskydningsFordeling, Vperp: number, Vpar: number, eV: number, bagerste: boolean): KantKandidat => {

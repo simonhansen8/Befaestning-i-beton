@@ -259,7 +259,16 @@ export function indlaesProjekt(raa: unknown): IndlaesResultat {
     const t = (n: string) => { const v = tal(k[n]); return v === undefined ? 0 : Number.isFinite(v) ? v : (ugyldig.push(n), 0); };
     const as = tal(k.alphaSus);
     const alphaSus = as === undefined ? null : Number.isFinite(as) && as >= 0 && as <= 1 ? as : (ugyldig.push('alphaSus'), null);
-    const out = { navn, N: t('N'), Vx: t('Vx'), Vy: t('Vy'), Mx: t('Mx'), My: t('My'), T: t('T'), alphaSus };
+    const out: { navn: string; N: number; Vx: number; Vy: number; Mx: number; My: number; T: number; alphaSus: number | null; tilfaelde?: 'ulykke' | 'brand' | 'jordskaelv'; brandMin?: 30 | 60 | 90 | 120 } = { navn, N: t('N'), Vx: t('Vx'), Vy: t('Vy'), Mx: t('Mx'), My: t('My'), T: t('T'), alphaSus };
+    const tf = k.tilfaelde;
+    if (tf != null && tf !== 'varig') {
+      if (tf === 'ulykke' || tf === 'brand' || tf === 'jordskaelv') out.tilfaelde = tf; else ugyldig.push('tilfaelde');
+    }
+    if (out.tilfaelde === 'brand') {
+      const bm = tal(k.brandMin);
+      out.brandMin = bm === 30 || bm === 60 || bm === 90 || bm === 120 ? bm : 60;
+      if (bm !== undefined && out.brandMin !== bm) ugyldig.push('brandMin');
+    }
     if (ugyldig.length) info('advarsel', 'last-ugyldigt-felt', '', `laster.${navn}`, { felter: ugyldig.join(', ') });
     return out;
   });
@@ -268,9 +277,17 @@ export function indlaesProjekt(raa: unknown): IndlaesResultat {
     info('info', 'ingen-lastkombinationer', '', 'laster');
   }
 
+  // ---- brand (Anneks D)
+  const br = erObj(o.brand) ? o.brand : null;
+  const brand = br ? {
+    sider: vaelg(br.sider, ['en', 'flere'] as const, 'en'),
+    sigmaRkSFi: r('brand.sigmaRkSFi', br.sigmaRkSFi, null, { gt: 0, nullable: true, krit: false }),
+    tauRkFi: r('brand.tauRkFi', br.tauRkFi, null, { gt: 0, nullable: true, krit: false }),
+  } : undefined;
+
   const model = {
     version: 1 as const, projekt: erObj(o.projekt) ? o.projekt : {},
-    beton, anker: A, plade, opstilling: { ...u, anker: ankre }, laster, indstillinger: ind,
+    beton, anker: A, plade, opstilling: { ...u, anker: ankre }, laster, indstillinger: ind, ...(brand ? { brand } : {}),
   } as unknown as IndlaesResultat['model'];
   return { model, diagnostik: d, kritisk };
 }

@@ -314,11 +314,12 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
       h('button', { onclick: () => store.aendr((mm) => { const n = mm.opstilling.anker.length; mm.opstilling.anker.push({ id: n + 1, x: 0, y: 0, slids: null }); mm.opstilling.type = 'fri'; }) }, '+ Tilføj bolt'));
   }
 
+  const TILFAELDE_VALG: [string, string][] = [['varig', 'Vedvarende/midl.'], ['ulykke', 'Ulykke'], ['brand', 'Brand']];
   function laster(m: Model): HTMLElement {
     const kol = [['N', 'N [kN]', 1e3], ['Vx', 'Vx [kN]', 1e3], ['Vy', 'Vy [kN]', 1e3], ['Mx', 'Mx [kNm]', 1e6], ['My', 'My [kNm]', 1e6], ['T', 'T [kNm]', 1e6]] as const;
     return h('div', { class: 'tabel' },
       h('p', { class: 'note' }, 'Lasterne er designværdier inklusive KFI (der ganges ikke med KFI i beregningen). N > 0 er træk.'),
-      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Navn'), ...kol.map((k) => h('th', {}, k[1])), h('th', {}, 'αsus'), h('th', {}, ''))),
+      h('table', {}, h('thead', {}, h('tr', {}, h('th', {}, 'Navn'), ...kol.map((k) => h('th', {}, k[1])), h('th', {}, 'αsus'), h('th', {}, 'Tilfælde'), h('th', {}, ''))),
         h('tbody', {}, ...m.laster.map((l: any, i: number) => h('tr', {},
           h('td', {}, h('input', { type: 'text', value: l.navn, onchange: (e: Event) => store.aendr((mm) => { mm.laster[i].navn = (e.target as HTMLInputElement).value; }) })),
           ...kol.map(([k, , f]) => h('td', {}, h('input', { type: 'text', inputmode: 'decimal', value: String(Math.round((l[k] / f) * 1e6) / 1e6).replace('.', ','), onchange: (e: Event) => {
@@ -329,6 +330,11 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
             const t = (e.target as HTMLInputElement).value.trim(); const x = Number(t.replace(',', '.'));
             store.aendr((mm) => { mm.laster[i].alphaSus = t === '' || !Number.isFinite(x) || x < 0 || x > 1 ? null : x; });
           } })),
+          h('td', {}, h('select', { title: 'Dimensioneringstilfælde: ulykke bruger DK NA Tabel 4.1 (højre kolonne); brand bruger Anneks D', onchange: (e: Event) => store.aendr((mm) => {
+            const v = (e.target as HTMLSelectElement).value;
+            if (v === 'varig') { delete mm.laster[i].tilfaelde; delete mm.laster[i].brandMin; } else { mm.laster[i].tilfaelde = v; if (v === 'brand') mm.laster[i].brandMin = mm.laster[i].brandMin ?? 60; else delete mm.laster[i].brandMin; }
+          }) }, ...TILFAELDE_VALG.map(([v, t]) => h('option', { value: v, selected: (l.tilfaelde ?? 'varig') === v }, t))),
+            l.tilfaelde === 'brand' && h('select', { title: 'Brandvarighed (standardbrandkurven)', onchange: (e: Event) => store.aendr((mm) => { mm.laster[i].brandMin = Number((e.target as HTMLSelectElement).value); }) }, ...[30, 60, 90, 120].map((x) => h('option', { value: String(x), selected: (l.brandMin ?? 60) === x }, `R${x}`)))),
           h('td', {}, m.laster.length > 1 && h('button', { title: 'Fjern', onclick: () => store.aendr((mm) => { mm.laster.splice(i, 1); }) }, '×')))))),
       h('button', { onclick: () => store.aendr((mm) => { mm.laster.push({ navn: `LK${mm.laster.length + 1}`, N: 0, Vx: 0, Vy: 0, Mx: 0, My: 0, T: 0, alphaSus: null }); }) }, '+ Tilføj lastkombination'));
   }
@@ -338,7 +344,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
     const mk = (id: string, titel: string, resume: string, indhold: Node[], aaben = false) =>
       h('details', { class: 'sektion', open: aaben || sessionStorageGet(id), ontoggle: (e: Event) => sessionStorageSet(id, (e.target as HTMLDetailsElement).open) },
         h('summary', {}, h('b', {}, titel), ' ', h('span', { class: 'resume', html: resume })), h('div', { class: 'indhold' }, ...indhold));
-    return SEKTIONER.map((s) => mk(s.id, `${s.no}. ${s.title}`, s.summary(m),
+    return SEKTIONER.filter((s) => !s.show || s.show(m)).map((s) => mk(s.id, `${s.no}. ${s.title}`, s.summary(m),
       s.custom === 'layout' ? [opstilling(m)] : s.custom === 'loads' ? [laster(m)] : [...(s.id === 'anker' ? [produktPraeset()] : []), ...fraSkema(s, m)], s.id === 'anker' || s.id === 'laster'));
   }
 
@@ -401,18 +407,25 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
         h('span', { class: 'stor' }, proc(r.maksUdnyttelse)),
         h('span', {}, r.ok ? 'Opfyldt' : r.tilstand === 'fejl' ? 'Ikke eftervist – se fejl' : 'Ikke opfyldt'),
         r.styrendeBrudform && h('span', { class: 'sub' }, `styrende: ${BRUDFORM[r.styrendeBrudform] ?? r.styrendeBrudform} (${r.kombinationer[r.styrendeKombination!]!.navn})`)),
-      h('div', { class: 'kombi' }, ...r.kombinationer.map((c, i) => h('button', { class: i === t.valgtKombination ? 'valgt' : '', onclick: () => store.vaelgKombination(i) }, `${c.navn} · ${proc(c.maksUdnyttelse)}`))),
+      h('div', { class: 'kombi' }, ...r.kombinationer.map((c, i) => h('button', { class: i === t.valgtKombination ? 'valgt' : '', onclick: () => store.vaelgKombination(i) }, `${c.navn}${c.tilfaelde === 'brand' ? ` (R${c.brandMin})` : c.tilfaelde === 'ulykke' ? ' (ulykke)' : c.tilfaelde === 'jordskaelv' ? ' (jordskælv)' : ''} · ${proc(c.maksUdnyttelse)}`))),
       h('table', { class: 'brud' }, h('thead', {}, h('tr', {}, h('th', {}, 'Brudform'), h('th', {}, 'Ed [kN]'), h('th', {}, 'Rd [kN]'), h('th', {}, 'Udnyttelse'))),
         h('tbody', {}, ...rk.map((b) => h('tr', { class: `${b.id === k.styrendeBrudform ? 'styrende' : ''} valgbar ${b.id === valgtBrud ? 'valgt' : ''}`, tabindex: '0', title: 'Klik for at se brudformen i 3D og beregningen', 'data-brud': b.id,
           onclick: () => { valgtBrud = valgtBrud === b.id ? null : b.id; if (valgtBrud) visning = '3d'; draw(); },
           onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); valgtBrud = valgtBrud === b.id ? null : b.id; if (valgtBrud) visning = '3d'; draw(); } } },
           h('td', {}, h('code', {}, b.id), ' ', BRUDFORM[b.id] ?? ''),
           h('td', {}, b.Ed ? kN(b.Ed) : ''), h('td', {}, b.Rd ? kN(b.Rd) : ''),
-          h('td', {}, h('div', { class: 'bar' }, h('div', { class: `fyld ${b.udnyttelse! > 1 ? 'over' : ''}`, style: `width:${Math.min(100, b.udnyttelse! * 100)}%` }), h('span', {}, proc(b.udnyttelse)))))))), detaljePanel(k.resultat, rk));
+          h('td', {}, h('div', { class: 'bar' }, h('div', { class: `fyld ${b.udnyttelse! > 1 ? 'over' : ''}`, style: `width:${Math.min(100, b.udnyttelse! * 100)}%` }), h('span', {}, proc(b.udnyttelse)))))))), detaljePanel(k.resultat, rk, k.tilfaelde === 'brand' ? k.brandMin : null));
   }
 
-  function detaljePanel(kr: NonNullable<typeof store.tilstand.resultat>['kombinationer'][number]['resultat'], rk: Brudform[]): Node | null {
+  function detaljePanel(kr: NonNullable<typeof store.tilstand.resultat>['kombinationer'][number]['resultat'], rk: Brudform[], brandMin: number | null = null): Node | null {
     if (!valgtBrud || !rk.some((b) => b.id === valgtBrud)) return null;
+    if (brandMin != null) {
+      const b = rk.find((x) => x.id === valgtBrud)!;
+      return h('div', { class: 'brudpanel' },
+        h('h3', {}, `${b.id} ${BRUDFORM[b.id] ?? ''} – brand R${brandMin}`.trim()), h('div', { class: 'ref' }, 'EN 1992-4, Anneks D'),
+        h('p', { class: 'note' }, `E_d = ${kN(b.Ed)} kN, R_k = ${kN(b.Rk)} kN, R_d = R_k/γM,fi = ${kN(b.Rd)} kN. Resistenserne følger formlerne (D.1)–(D.11); beregningsvisningen for kold tilstand vises ikke for brand.`),
+        h('button', { onclick: () => { valgtBrud = null; draw(); } }, 'Fjern valg'));
+    }
     const dt = beregningsdetalje(valgtBrud, store.tilstand.model, kr);
     if (!dt) return null;
     return h('div', { class: 'brudpanel' },

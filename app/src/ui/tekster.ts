@@ -117,6 +117,15 @@ export const TEKSTER: Record<string, (d: D) => string> = {
   'overfladestang-gennem-anker': (d) => `${t0(d.antal)} overfladestang${Number(d.antal) === 1 ? '' : 'e'} ville gå gennem et anker og regnes ikke med. Ret afstanden x, stangafstanden s eller antallet af stænger pr. anker.`,
   'overfladestaenger-deles': (d) => `${t0(d.antal)} overfladestang${Number(d.antal) === 1 ? '' : 'e'} fra nabo-ankre falder sammen og er regnet som én stang, der deles af ankrene (tælles ikke dobbelt).`,
   'armering-daeklag-for-lille': (d) => `${d.hvad === 'T' ? 'Trækbøjlernes overkant' : 'Forskydningsarmeringen'}: aksen ligger ${t0(d.dybde)} mm under overfladen, så dæklaget er ${t0(Number(d.dybde) - Number(d.d) / 2)} mm < cnom = ${t0(d.cnom)} mm.`,
+  // Brand (Anneks D)
+  'brand-forudsaetninger': (d) => `Brand R${t0(d.minutter)}: konservative resistenser efter EN 1992-4 Anneks D (σRk,s,fi = ${t0(d.sigma)} MPa ${d.kilde === 'eta' ? 'fra ETA' : `efter tabel ${d.rustfri ? 'D.2 (rustfrit stål)' : 'D.1 (kulstofstål)'}`}; beton regnet som revnet C20/25; γM,fi = 1,0). Ankerarmering og kantarmering medregnes ikke. Lasterne skal være ulykkeslaster efter EN 1990.`,
+  'brand-d-under-6': (d) => `Diameter ${t0(d.d)} mm er under Ø6, som tabel D.1/D.2 ikke dækker; Ø6-værdien er brugt. Brug ETA-værdi for σRk,s,fi.`,
+  'brand-hef-for-lille': (d) => `hef = ${t0(d.hef)} mm er under tabelkravet ${t0(d.hefMin)} mm for Ø${t0(d.raekke)}; tabel D.1/D.2 gælder ikke. Angiv σRk,s,fi fra ETA.`,
+  'brand-bond-tau-mangler': () => 'Indlimet anker under brand: τRk,fi mangler. Normen giver ingen konservativ nedre grænse (D.4.2.3); angiv værdien fra ETA/brandprøvning under Brand.',
+  'brand-beton-uden-for-interval': (d) => `Betonstyrken fck = ${t0(d.fck)} MPa ligger uden for C20/25–C50/60, som D.4.2 forudsætter. Brug ETA eller brandprøvning.`,
+  'brand-flere-sider-kant-for-lille': (d) => `Brand fra flere sider kræver kantafstand c ≥ max(300 mm; 2·hef) = ${t0(d.kraev)} mm (D.1(5)); mindste kantafstand er ${t0(d.c)} mm.`,
+  'brand-armering-ignoreres': () => 'Ankerarmering, kantarmering og spaltningsarmering medregnes ikke under brand (Anneks D dækker dem ikke).',
+  'brand-afskalning-ikke-eftervist': () => 'Afskalning af beton under brand (D.1(7)) er ikke eftervist: den skal forhindres med passende foranstaltninger eller indregnes.',
   // Interne koder
   'fejl': (d) => String(d.tekst ?? 'Fejl'),
 };

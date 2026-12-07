@@ -20,12 +20,13 @@ const sub = (s: string) => s.replace(/<(?!\/?sub>)[^>]*>/g, '');
 function inddataTabeller(m: Model): string {
   const ud: string[] = [];
   for (const s of SEKTIONER) {
+    if (s.show && !s.show(m)) continue;
     if (s.custom === 'layout') {
       ud.push(`<h3>${esc(s.title)}</h3><table><tr><th>Bolt</th><th>x [mm]</th><th>y [mm]</th><th>Slids</th></tr>${m.opstilling.anker.map((a: any) => `<tr><td>${esc(a.id)}</td><td>${dk(a.x, 0)}</td><td>${dk(a.y, 0)}</td><td>${esc(a.slids ?? '–')}</td></tr>`).join('')}</table>`);
       continue;
     }
     if (s.custom === 'loads') {
-      ud.push(`<h3>${esc(s.title)} (designværdier inkl. K<sub>FI</sub>)</h3><table><tr><th>Navn</th><th>N [kN]</th><th>V<sub>x</sub> [kN]</th><th>V<sub>y</sub> [kN]</th><th>M<sub>x</sub> [kNm]</th><th>M<sub>y</sub> [kNm]</th><th>T [kNm]</th><th>α<sub>sus</sub></th></tr>${m.laster.map((l: any) => `<tr><td>${esc(l.navn)}</td><td>${dk(l.N / 1e3)}</td><td>${dk(l.Vx / 1e3)}</td><td>${dk(l.Vy / 1e3)}</td><td>${dk(l.Mx / 1e6, 2)}</td><td>${dk(l.My / 1e6, 2)}</td><td>${dk(l.T / 1e6, 2)}</td><td>${l.alphaSus == null ? 'std.' : dk(l.alphaSus, 2)}</td></tr>`).join('')}</table>`);
+      ud.push(`<h3>${esc(s.title)} (designværdier inkl. K<sub>FI</sub>)</h3><table><tr><th>Navn</th><th>N [kN]</th><th>V<sub>x</sub> [kN]</th><th>V<sub>y</sub> [kN]</th><th>M<sub>x</sub> [kNm]</th><th>M<sub>y</sub> [kNm]</th><th>T [kNm]</th><th>α<sub>sus</sub></th><th>Tilfælde</th></tr>${m.laster.map((l: any) => `<tr><td>${esc(l.navn)}</td><td>${dk(l.N / 1e3)}</td><td>${dk(l.Vx / 1e3)}</td><td>${dk(l.Vy / 1e3)}</td><td>${dk(l.Mx / 1e6, 2)}</td><td>${dk(l.My / 1e6, 2)}</td><td>${dk(l.T / 1e6, 2)}</td><td>${l.alphaSus == null ? 'std.' : dk(l.alphaSus, 2)}</td><td>${l.tilfaelde === 'brand' ? `Brand R${esc(l.brandMin ?? 60)}` : l.tilfaelde === 'ulykke' ? 'Ulykke' : l.tilfaelde === 'jordskaelv' ? 'Jordskælv' : 'Vedvarende/midl.'}</td></tr>`).join('')}</table>`);
       continue;
     }
     const felter = [...((s.fields ?? []).filter((f): f is FeltDef => 'k' in f)), ...(s.id === 'beton' ? KANTFELTER : [])]
@@ -199,7 +200,7 @@ export function rapportHtml(m: Model, r: ProjektResultat | null, build: string, 
 
   /* 6. Forudsætninger */
   const forb = h2('Forudsætninger og omfang', 'forudsaetninger') +
-    `<div class="forb"><p>Befæstning i beton efter DS/EN 1992-4:2018 og DS/EN 1992-4 DK NA:2024. Statisk/kvasistatisk brudgrænsetilstand.</p><h4>Forudsætninger</h4><ul><li>Laster indtastes som regningsmæssige værdier, inkl. K<sub>FI</sub> ved konsekvensklasse CC3.</li><li>Fodpladen forudsættes stiv (EN 1992-4, 6.2.1(2)); pladen, svejsninger og søjle eftervises separat.</li></ul><h4>Uden for omfang</h4><ul><li>Udmattelse, seismik, brand, ulykkeslast, ankerskinner, ekspansions-/skrue-/underskæringsankre, eftervisning af fodplade og svejsninger samt videreførelse af kræfter i betonelementet.</li></ul></div>`;
+    `<div class="forb"><p>Befæstning i beton efter DS/EN 1992-4:2018 og DS/EN 1992-4 DK NA:2024. Statisk/kvasistatisk brudgrænsetilstand.</p><h4>Forudsætninger</h4><ul><li>Laster indtastes som regningsmæssige værdier, inkl. K<sub>FI</sub> ved konsekvensklasse CC3.</li><li>Fodpladen forudsættes stiv (EN 1992-4, 6.2.1(2)); pladen, svejsninger og søjle eftervises separat.</li></ul><h4>Uden for omfang</h4><ul><li>Udmattelse, seismik, ankerskinner, ekspansions-/skrue-/underskæringsankre, eftervisning af fodplade og svejsninger samt videreførelse af kræfter i betonelementet.</li></ul></div>`;
 
   /* 7. Bemærkninger */
   const bem = r ? [...r.diagnostik, ...r.kombinationer.flatMap((c) => c.diagnostik.map((d) => ({ ...d })))] : [];

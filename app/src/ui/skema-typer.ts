@@ -55,6 +55,8 @@ export interface Sektion {
   no: string;
   title: string;
   summary: (m: Model) => string;
+  /** Sektionen vises kun når betingelsen er opfyldt (fx brandparametre når en lastkombination er brand). */
+  show?: (m: Model) => boolean;
   fields?: Felt[];
   /** Sektionen har egen visning (fx opstilling). */
   custom?: string;

@@ -40,6 +40,20 @@ export interface Indstillinger {
   EcOverstyring: number | null;
 }
 
+/** Dimensioneringstilfælde for en lastkombination. Seismik regnes med de vedvarende partialkoefficienter (EN 1992-4, 4.4.2.2(2)). */
+export type Tilfaelde = 'varig' | 'ulykke' | 'brand' | 'jordskaelv';
+export const TILFAELDE: readonly Tilfaelde[] = ['varig', 'ulykke', 'brand', 'jordskaelv'];
+
+/**
+ * Indstillinger for et bestemt dimensioneringstilfælde (vedvarende/midlertidig eller ulykke). Værdier, der er lig vedvarende-standarden
+ * fra DK NA, er gamle standardværdier og ikke et valg: de erstattes af ulykkesværdierne (Tabel 4.1, højre kolonne).
+ */
+export function indstillingerForSituation(raa: IndstillingerInput, situation: Dimensioneringstilfaelde): Indstillinger {
+  const kopi: Record<string, unknown> = { ...raa, situation };
+  if (situation === 'ulykke') for (const k of Object.keys(DK_NA)) if (kopi[k] === (DK_NA as Record<string, number>)[k]) delete kopi[k];
+  return parseIndstillinger(kopi as IndstillingerInput).indstillinger;
+}
+
 export interface Bemaerkning { niveau: 'advarsel' | 'fejl'; felt: string; tekst: string }
 
 const oneOf = <T extends string>(v: unknown, tilladt: readonly T[], standard: T): T =>

@@ -47,6 +47,8 @@ export function standardModel(dato = ''): Obj {
       konsekvensklasse: 'CC2', kfiPaaLaster: false, sigmaAdm: 0, Es: 21e4, Ec: null, interaktion: 'gunstigst',
       staalInteraktionVedLoeftestang: 'undtag', forresteRaekkeTol: 0.1, pryoutEnkeltanker: 'retning',
     },
+    /** Brandparametre (EN 1992-4, Anneks D); bruges kun af lastkombinationer med tilfældet 'brand'. */
+    brand: { sider: 'en', sigmaRkSFi: null, tauRkFi: null },
     meta: { redigeret: {} },
   };
 }
@@ -77,7 +79,7 @@ const TILLADT: Record<string, readonly (string | null)[]> = {
   'beton.armering.afskalning': ['taet', 'aaben'], 'beton.armering.kantarmering': ['ingen', 'boejler'],
   'beton.armering.ankerarmeringForskydning.type': ['boejle', 'overflade', 'loekke'],
   'plade.hulfrigang': ['normal', 'stor'], 'plade.mellemlaeg': ['ingen', 'moertel', 'aaben'], 'plade.indspaending': ['fri', 'fuld'],
-  'indstillinger.kontrolklasse': ['lempet', 'normal'], 'beton.armering.ankerarmeringTraek.foering': ['stoed', 'ingen'],
+  'brand.sider': ['en', 'flere'], 'indstillinger.kontrolklasse': ['lempet', 'normal'], 'beton.armering.ankerarmeringTraek.foering': ['stoed', 'ingen'],
   'indstillinger.konsekvensklasse': ['CC1', 'CC2', 'CC3'], 'indstillinger.interaktion': ['gunstigst', 'potens', 'lineaer'],
   'indstillinger.staalInteraktionVedLoeftestang': ['eftervis', 'undtag'], 'indstillinger.pryoutEnkeltanker': ['retning', 'altid'],
   'beton.armering.ankerarmeringForskydning.kant': [null, 'xNeg', 'xPos', 'yNeg', 'yPos'],
@@ -183,6 +185,13 @@ export function indlaesFil(raa: unknown, opt: { fraBruger?: boolean; dato?: stri
       const m = talFraFelt(d.alphaSus);
       if (Number.isFinite(m) && m >= 0 && m <= 1) f.alphaSus = m; else afvist.push({ felt: `laster[${h}].alphaSus`, vaerdi: d.alphaSus });
     }
+    if (d.tilfaelde != null) {
+      if (['varig', 'ulykke', 'brand', 'jordskaelv'].includes(d.tilfaelde)) { if (d.tilfaelde !== 'varig') f.tilfaelde = d.tilfaelde; } else afvist.push({ felt: `laster[${h}].tilfaelde`, vaerdi: d.tilfaelde });
+    }
+    if (f.tilfaelde === 'brand') {
+      const bm = d.brandMin == null ? 60 : talFraFelt(d.brandMin);
+      if ([30, 60, 90, 120].includes(bm)) f.brandMin = bm; else { f.brandMin = 60; afvist.push({ felt: `laster[${h}].brandMin`, vaerdi: d.brandMin }); }
+    }
     laster.push(f);
   });
   if (!laster.length) return fatal('ingen-laster');
@@ -198,7 +207,7 @@ export function indlaesFil(raa: unknown, opt: { fraBruger?: boolean; dato?: stri
 
 /** Felter med talværdi som standard, hvor null er tilladt (valgfrie produktdata o.l.). */
 const NULLBARE = new Set<string>([
-  'indstillinger.Ec', 'beton.kanter.xNeg', 'beton.kanter.xPos', 'beton.kanter.yNeg', 'beton.kanter.yPos', 'anker.As', 'anker.hovedSide', 'anker.scrN', 'anker.scrSp',
+  'indstillinger.Ec', 'brand.sigmaRkSFi', 'brand.tauRkFi', 'beton.kanter.xNeg', 'beton.kanter.xPos', 'beton.kanter.yNeg', 'beton.kanter.yPos', 'anker.As', 'anker.hovedSide', 'anker.scrN', 'anker.scrSp',
   'anker.NRksEta', 'anker.VRksEta', 'anker.M0RksEta', 'anker.ccrN', 'anker.ccrSp', 'anker.cmin', 'anker.dnom', 'anker.hmin', 'anker.k7', 'anker.k8', 'anker.smin',
   'beton.armering.ankerarmeringForskydning.antalBoejler', 'beton.armering.ankerarmeringForskydning.antalLoekker', 'beton.armering.ankerarmeringForskydning.cd',
   'beton.armering.ankerarmeringForskydning.es', 'beton.armering.ankerarmeringForskydning.eta1', 'beton.armering.ankerarmeringForskydning.l1',

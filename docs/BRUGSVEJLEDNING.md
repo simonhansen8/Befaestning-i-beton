@@ -24,9 +24,16 @@ Vælg ankertype *Indlimet*. Blokken **Udfyld fra Hilti HIT-HY 200 V3** sætter d
 ## Laster
 Laster indtastes som **designværdier** (inkl. evt. K_FI). Programmet ganger ikke K_FI på. Fortegn: N positiv = træk; Vx, Vy og momenter følger akserne vist i 3D.
 
+### Dimensioneringstilfælde pr. lastkombination
+Hver lastkombination har et **tilfælde**:
+- **Vedvarende/midlertidig** (standard): partialkoefficienter efter DK NA Tabel 4.1, venstre kolonne.
+- **Ulykke**: DK NA Tabel 4.1, højre kolonne (γc = 1,00, γMs træk 1,05·fuk/fyk ≥ 1,35, γMs,re = 1,00; γ3 indgår ikke). Lasten er en ulykkeslast efter EN 1990.
+- **Brand** (R30/R60/R90/R120): konservative resistenser efter EN 1992-4 Anneks D (informativ), når ETA mangler. Sektionen **Brand (Anneks D)** vises, når mindst én kombination er brand. Stål: σRk,s,fi efter tabel D.1 (kulstofstål) eller D.2 (rustfrit, mindst A4) eller ETA-værdi; betonkegle (D.2/D.3: hef/200, revnet C20/25, scr,N = 4·hef), udtrækning af indstøbt anker (D.4/D.5: 0,25/0,20), pry-out (D.8/D.9) og kantbrud (D.10/D.11: 0,25/0,20); γM,fi = 1,0 (beton i træk γinst). Spaltning og sidebrud kræves ikke eftervist (D.4.2.4–5). Indlimede anker kræver τRk,fi fra ETA, ellers fejl (D.4.2.3). Ankerarmering og kantarmering medregnes ikke. Afskalning af beton (D.1(7)) er ikke eftervist.
+Hver kombination eftervises med sit eget tilfælde, og resultatknapperne viser tilfældet.
+
 ## Grænser og vigtige forbehold
-- Dækket: træk (stål, udtrækning/vedhæftning, betonkegle, spaltning, sideudsprængning, armering), forskydning (stål, kantbrud, pry-out, armering) og interaktion.
-- Ikke dækket: udmattelse, seismik, brand, ulykkeslast i brugerfladen (kernen er forberedt), ankerskinner, ekspansions- og skrueanker.
+- Dækket: træk (stål, udtrækning/vedhæftning, betonkegle, spaltning, sideudsprængning, armering), forskydning (stål, kantbrud, pry-out, armering), interaktion samt ulykke og brand (Anneks D) pr. lastkombination.
+- Ikke dækket: udmattelse, seismik, ankerskinner, ekspansions- og skrueanker.
 - Indstøbte anker uden produktdata: ccr,sp og hmin er **skøn** og markeres som sådan. Hent dem fra produktets ETA.
 - Brudlegemerne i 3D er vejledende idealiseringer, ikke beregningsgrundlag.
 - Verifikation: kernen er afprøvet mod den gamle kerne, en uafhængig Python-reference, normens eksempler, DK NA Tabel 4.1 og et offentligt Hilti PROFIS-regneeksempel (enkeltanker). Grupper, momenter, spaltning og armering mangler endnu en uafhængig kilde, se `docs/verifikation.md` og `docs/kritiske-fund.md`.
