@@ -5,8 +5,9 @@ import { diagnostikArmering, diagnostikArmeringsDaeklag, diagnostikKombination, 
 import type { Diagnostik } from './diagnostik';
 import { beregnKombination, vaelgArmeringsKant, type KombinationsResultat } from './kombination';
 import { BRANDKLASSER, sigmaRkSFi, STANDARD_BRAND, type BrandModel, type Brandminutter } from './brand';
-import { diagnostikBrand, diagnostikSeismik } from './diagnostik-tilfaelde';
+import { diagnostikBrand, diagnostikSeismik, diagnostikUdmattelse } from './diagnostik-tilfaelde';
 import { STANDARD_SEISMIK, type SeismikModel } from './seismik';
+import { beregnUdmattelse, STANDARD_UDMATTELSE, type UdmattelseModel } from './udmattelse';
 import type { Last } from './loads';
 import { partialkoefficienter, type Partialkoefficienter } from './partials';
 import { indstillingerForSituation, parseIndstillinger, youngBeton, type IndstillingerInput, type Indstillinger, type Tilfaelde } from './settings';
@@ -29,6 +30,8 @@ export interface Projektmodel extends ValideringsModel {
   brand?: Partial<BrandModel>;
   /** Seismiske parametre (kap. 9, Anneks C); kun brugt af lastkombinationer med tilfældet 'jordskaelv'. */
   seismik?: Partial<SeismikModel>;
+  /** Udmattelse (kap. 8); kun brugt af lastkombinationer med tilfældet 'udmattelse'. */
+  udmattelse?: Partial<UdmattelseModel>;
 }
 
 export interface KombinationsOutput {
@@ -86,8 +89,9 @@ export function beregnProjekt(m: Projektmodel): ProjektResultat {
       : t === 'brand' ? { ind: indUlykke, p: partialkoefficienter(indUlykke, ankerPartial) } : { ind: indVarig, p: pVarig };
   const brand: BrandModel = { ...STANDARD_BRAND, ...(m.brand ?? {}) };
   const seismik: SeismikModel = { ...STANDARD_SEISMIK, ...(m.seismik ?? {}) };
+  const udmattelse: UdmattelseModel = { ...STANDARD_UDMATTELSE, ...(m.udmattelse ?? {}) };
   // Forskydningsarmeringens kant vælges ud fra de kombinationer, hvor armeringen kan indgå (ikke brand).
-  const kandidater = lk.map((k, i) => ({ k, i })).filter((x) => x.k.tilfaelde !== 'brand');
+  const kandidater = lk.map((k, i) => ({ k, i })).filter((x) => x.k.tilfaelde !== 'brand' && x.k.tilfaelde !== 'udmattelse');
   const valgt0 = vaelgArmeringsKant(m, st, p, ind, kandidater.map((x) => x.k), Ec);
   const valgt = valgt0 ? { ...valgt0, kombinationIndex: kandidater[valgt0.kombinationIndex]?.i ?? valgt0.kombinationIndex } : null;
   const mm = valgt
@@ -97,10 +101,11 @@ export function beregnProjekt(m: Projektmodel): ProjektResultat {
   const kombinationer: KombinationsOutput[] = lk.map((k, index) => {
     const tp = pTilfaelde(k.tilfaelde);
     const bv = k.tilfaelde === 'brand' ? { minutter: k.brandMin!, sigma: sigmaRkSFi({ staalklasse: m.anker.staalklasse, d: m.anker.d, hef: m.anker.hef, minutter: k.brandMin!, sigmaEta: brand.sigmaRkSFi, brugTabel: brand.brugTabel }).sigma, tauFi: brand.tauRkFi ?? null } : null;
-    const r = beregnKombination(mm, st, tp.p, tp.ind, k.last, Ec, k.alphaSus, bv ? { brand: bv } : k.tilfaelde === 'jordskaelv' ? { seismik } : {});
+    const r = k.tilfaelde === 'udmattelse' ? beregnUdmattelse(mm, st, tp.p, tp.ind, k.last, Ec, k.alphaSus, udmattelse) : beregnKombination(mm, st, tp.p, tp.ind, k.last, Ec, k.alphaSus, bv ? { brand: bv } : k.tilfaelde === 'jordskaelv' ? { seismik } : {});
     const diagnostik = [
       ...diagnostikKombination(mm, tp.ind, r, fck, k.alphaSus), ...diagnostikArmering(mm, r),
       ...(bv ? diagnostikBrand(mm as never, brand, k.brandMin!, fck) : []),
+      ...(k.tilfaelde === 'udmattelse' ? diagnostikUdmattelse(mm as never, udmattelse, r as never, tp.ind) : []),
       ...(k.tilfaelde === 'jordskaelv' ? diagnostikSeismik(mm as never, seismik, r, st.fuk, st.fyk, m.beton.revnet) : []),
     ];
     return {

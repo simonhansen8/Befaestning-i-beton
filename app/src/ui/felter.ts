@@ -1427,6 +1427,32 @@ export const SEKTIONER: Sektion[] = [
     ],
   },
   {
+    id: "udmattelse",
+    no: "6c",
+    title: "Udmattelse (kap. 8)",
+    show: (m: Model) => (m.laster ?? []).some((l: any) => l.tilfaelde === "udmattelse"),
+    summary: (m: Model) => {
+      const n = (m.laster ?? []).filter((l: any) => l.tilfaelde === "udmattelse").length;
+      return `${n} udmattelseskombination${n === 1 ? "" : "er"}, R = ${String(m.udmattelse?.R ?? 0).replace(".", ",")}`;
+    },
+    fields: [
+      {
+        note: "Lasten i en udmattelseskombination er den karakteristiske øvre værdi E<sub>k,max</sub>; nedre værdi er R·E<sub>k,max</sub>, og amplituden er ΔE<sub>k</sub> = E<sub>k,max</sub> − E<sub>k,min</sub> for 2·10⁶ lastcyklusser (8.3). Eftervisningen kræver ETA-værdier for stålet (ΔN<sub>Rk,s</sub>, ΔV<sub>Rk,s</sub>) og udtrækning (ΔN<sub>Rk,p</sub>); betonbrudformer bruger 0,5·R<sub>k</sub>. Den statiske eftervisning skal laves særskilt (8.1(7)). Kun forskydning uden løftestang og uden ringspalte er omfattet.",
+      },
+      { k: "udmattelse.R", hl: "udm.R", sym: "R", lbl: "Spændingsforhold F<sub>min</sub>/F<sub>max</sub>", type: "num", dk: 0, tip: "0 = pulserende last, −1 = vekslende forskydning.", ref: "EN 1992-4, 8.1(1)" },
+      { k: "udmattelse.gammaF", hl: "udm.gammaF", sym: "γ<sub>F,fat</sub>", lbl: "Partialkoefficient for udmattelseslast", type: "num", dk: 1, minEx: 0, tip: "DS/EN 1990 DK NA: 1,0 ved variationskoefficient ≤ 10 %, 1,3 ved 30 %, lineær interpolation herimellem.", ref: "DK NA, 4.4.1(2)" },
+      { k: "udmattelse.gammaMcFat", hl: "udm.gammaMcFat", sym: "γ<sub>Mc,fat</sub>", lbl: "Partialkoefficient, udmattelsesstyrke af beton", type: "num", nullable: true, minEx: 0, std: () => "γC·1,1", tip: "DK NA 4.4.2.3: partialkoefficienten for udmattelsesstyrken af beton. Tom: γC·1,1. γ<sub>Ms,fat</sub> følger konsekvensklassen: 1,26 / 1,54 / 1,88 (CC1/2/3).", ref: "DK NA, 4.4.2.3" },
+      { k: "udmattelse.dNRks", hl: "udm.dNRks", sym: "ΔN<sub>Rk,s</sub>", lbl: "Udmattelsesresistens, stål, træk (ETA)", unit: "N", type: "num", nullable: true, minEx: 0, std: () => "mangler", tip: "Fra ETA for 2·10⁶ cyklusser.", ref: "EN 1992-4, Tabel 8.1" },
+      { k: "udmattelse.dNRkp", hl: "udm.dNRkp", sym: "ΔN<sub>Rk,p</sub>", lbl: "Udmattelsesresistens, udtrækning (ETA)", unit: "N", type: "num", nullable: true, minEx: 0, std: () => "mangler", tip: "Fra ETA for 2·10⁶ cyklusser.", ref: "EN 1992-4, Tabel 8.1" },
+      { k: "udmattelse.dVRks", hl: "udm.dVRks", sym: "ΔV<sub>Rk,s</sub>", lbl: "Udmattelsesresistens, stål, forskydning (ETA)", unit: "N", type: "num", nullable: true, minEx: 0, std: () => "mangler", tip: "Fra ETA for 2·10⁶ cyklusser.", ref: "EN 1992-4, Tabel 8.2" },
+      { k: "udmattelse.psiFN", hl: "udm.psiFN", sym: "ψ<sub>F,N</sub>", lbl: "Reduktion, ujævn trækfordeling (gruppe)", type: "num", dk: 1, minEx: 0, tip: "≤ 1, fra ETA. Bruges kun for grupper.", ref: "EN 1992-4, Tabel 8.1" },
+      { k: "udmattelse.psiFV", hl: "udm.psiFV", sym: "ψ<sub>F,V</sub>", lbl: "Reduktion, ujævn forskydningsfordeling (gruppe)", type: "num", dk: 1, minEx: 0, tip: "≤ 1, fra ETA (= 1 for to ankre uden indspænding mod rotation).", ref: "EN 1992-4, Tabel 8.2" },
+      { k: "udmattelse.alphaS", hl: "udm.alphaS", sym: "α<sub>s</sub>", lbl: "Interaktionseksponent, stål", type: "num", dk: 1, minEx: 0, tip: "Fra ETA; 1,0 er konservativt.", ref: "EN 1992-4, 8.3.3" },
+      { k: "udmattelse.alphaC", hl: "udm.alphaC", sym: "α<sub>c</sub>", lbl: "Interaktionseksponent, øvrige brudformer", type: "num", dk: 1, minEx: 0, tip: "Fra ETA; 1,0 er konservativt.", ref: "EN 1992-4, 8.3.3" },
+      { k: "udmattelse.forspaendt", hl: "udm.forspaendt", sym: "", lbl: "Permanent forspænding, ingen ringspalte", type: "switch", tip: "Bekræft, at ankeret har permanent forspænding, at møtrikken ikke kan løsne sig, og at der ikke er ringspalte.", ref: "EN 1992-4, 8.1(6)" },
+    ],
+  },
+  {
     id: "seismik",
     no: "6b",
     title: "Seismik (kap. 9, Anneks C)",

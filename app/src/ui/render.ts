@@ -316,7 +316,7 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
       h('button', { onclick: () => store.aendr((mm) => { const n = mm.opstilling.anker.length; mm.opstilling.anker.push({ id: n + 1, x: 0, y: 0, slids: null }); mm.opstilling.type = 'fri'; }) }, '+ Tilføj bolt'));
   }
 
-  const TILFAELDE_VALG: [string, string][] = [['varig', 'Vedvarende/midl.'], ['ulykke', 'Ulykke'], ['brand', 'Brand'], ['jordskaelv', 'Jordskælv']];
+  const TILFAELDE_VALG: [string, string][] = [['varig', 'Vedvarende/midl.'], ['ulykke', 'Ulykke'], ['brand', 'Brand'], ['jordskaelv', 'Jordskælv'], ['udmattelse', 'Udmattelse']];
   // Hjælper til Anneks C.4: seismisk kraft på ikke-bærende elementer (type B). Rent regneværktøj; resultatet indtastes som last.
   const sk = { Wa: 1, gammaA: 1, agS: 0.1, zH: 1, type: 5, avg: 0, S: 1 };
   function seismikKraft(): HTMLElement {
@@ -431,18 +431,26 @@ export function opsaet(rod: HTMLElement, store: Store, build: string): void {
         h('span', { class: 'stor' }, proc(r.maksUdnyttelse)),
         h('span', {}, r.ok ? 'Opfyldt' : r.tilstand === 'fejl' ? 'Ikke eftervist – se fejl' : 'Ikke opfyldt'),
         r.styrendeBrudform && h('span', { class: 'sub' }, `styrende: ${BRUDFORM[r.styrendeBrudform] ?? r.styrendeBrudform} (${r.kombinationer[r.styrendeKombination!]!.navn})`)),
-      h('div', { class: 'kombi' }, ...r.kombinationer.map((c, i) => h('button', { class: i === t.valgtKombination ? 'valgt' : '', onclick: () => store.vaelgKombination(i) }, `${c.navn}${c.tilfaelde === 'brand' ? ` (R${c.brandMin})` : c.tilfaelde === 'ulykke' ? ' (ulykke)' : c.tilfaelde === 'jordskaelv' ? ' (jordskælv)' : ''} · ${proc(c.maksUdnyttelse)}`))),
+      h('div', { class: 'kombi' }, ...r.kombinationer.map((c, i) => h('button', { class: i === t.valgtKombination ? 'valgt' : '', onclick: () => store.vaelgKombination(i) }, `${c.navn}${c.tilfaelde === 'brand' ? ` (R${c.brandMin})` : c.tilfaelde === 'ulykke' ? ' (ulykke)' : c.tilfaelde === 'jordskaelv' ? ' (jordskælv)' : c.tilfaelde === 'udmattelse' ? ' (udmattelse)' : ''} · ${proc(c.maksUdnyttelse)}`))),
       h('table', { class: 'brud' }, h('thead', {}, h('tr', {}, h('th', {}, 'Brudform'), h('th', {}, 'Ed [kN]'), h('th', {}, 'Rd [kN]'), h('th', {}, 'Udnyttelse'))),
         h('tbody', {}, ...rk.map((b) => h('tr', { class: `${b.id === k.styrendeBrudform ? 'styrende' : ''} valgbar ${b.id === valgtBrud ? 'valgt' : ''}`, tabindex: '0', title: 'Klik for at se brudformen i 3D og beregningen', 'data-brud': b.id,
           onclick: () => { valgtBrud = valgtBrud === b.id ? null : b.id; if (valgtBrud) visning = '3d'; draw(); },
           onkeydown: (e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); valgtBrud = valgtBrud === b.id ? null : b.id; if (valgtBrud) visning = '3d'; draw(); } } },
           h('td', {}, h('code', {}, b.id), ' ', BRUDFORM[b.id] ?? ''),
           h('td', {}, b.Ed ? kN(b.Ed) : ''), h('td', {}, b.Rd ? kN(b.Rd) : ''),
-          h('td', {}, h('div', { class: 'bar' }, h('div', { class: `fyld ${b.udnyttelse! > 1 ? 'over' : ''}`, style: `width:${Math.min(100, b.udnyttelse! * 100)}%` }), h('span', {}, proc(b.udnyttelse)))))))), detaljePanel(k.resultat, rk, k.tilfaelde === 'brand' ? k.brandMin : null, k.tilfaelde === 'jordskaelv'));
+          h('td', {}, h('div', { class: 'bar' }, h('div', { class: `fyld ${b.udnyttelse! > 1 ? 'over' : ''}`, style: `width:${Math.min(100, b.udnyttelse! * 100)}%` }), h('span', {}, proc(b.udnyttelse)))))))), detaljePanel(k.resultat, rk, k.tilfaelde === 'brand' ? k.brandMin : null, k.tilfaelde === 'jordskaelv', k.tilfaelde === 'udmattelse'));
   }
 
-  function detaljePanel(kr: NonNullable<typeof store.tilstand.resultat>['kombinationer'][number]['resultat'], rk: Brudform[], brandMin: number | null = null, seismisk = false): Node | null {
+  function detaljePanel(kr: NonNullable<typeof store.tilstand.resultat>['kombinationer'][number]['resultat'], rk: Brudform[], brandMin: number | null = null, seismisk = false, udmattelse = false): Node | null {
     if (!valgtBrud || !rk.some((b) => b.id === valgtBrud)) return null;
+    if (udmattelse) {
+      const b = rk.find((x) => x.id === valgtBrud)!;
+      const x = (kr as any).udmattelse as { dEk: Record<string, number>; gammaF: number } | undefined;
+      return h('div', { class: 'brudpanel' },
+        h('h3', {}, `${b.id} ${BRUDFORM[b.id] ?? ''} – udmattelse`.trim()), h('div', { class: 'ref' }, 'EN 1992-4, kap. 8, Tabel 8.1/8.2'),
+        h('p', { class: 'note' }, `γF,fat·ΔE_k = ${kN(b.Ed)} kN${x?.dEk[b.id] != null ? ` (ΔE_k = ${kN(x.dEk[b.id]!)} kN)` : ''}, ΔR_k = ${kN(b.Rk)} kN, ΔR_d = ${kN(b.Rd)} kN. Betonbrudformer: ΔR_k = 0,5·R_k (2·10⁶ cyklusser); stål og udtrækning fra ETA.`),
+        h('button', { onclick: () => { valgtBrud = null; draw(); } }, 'Fjern valg'));
+    }
     if (brandMin != null || seismisk) {
       const b = rk.find((x) => x.id === valgtBrud)!;
       return h('div', { class: 'brudpanel' },

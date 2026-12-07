@@ -49,6 +49,8 @@ export function standardModel(dato = ''): Obj {
     },
     /** Brandparametre (EN 1992-4, Anneks D); bruges kun af lastkombinationer med tilfældet 'brand'. */
     brand: { sider: 'en', sigmaRkSFi: null, brugTabel: false, a: null, tauRkFi: null },
+    /** Udmattelse (EN 1992-4, kap. 8); bruges kun af lastkombinationer med tilfældet 'udmattelse'. */
+    udmattelse: { R: 0, gammaF: 1, gammaMcFat: null, dNRks: null, dNRkp: null, dVRks: null, psiFN: 1, psiFV: 1, alphaS: 1, alphaC: 1, forspaendt: false },
     /** Seismiske parametre (EN 1992-4, kap. 9 og Anneks C); bruges kun af lastkombinationer med tilfældet 'jordskaelv'. */
     seismik: {
       option: 'a2', kategori: 'C2', forbindelse: 'B', vigtighed: 'II', agS: null, NRksEq: null, NRkpEq: null, VRksEq: null, tauRkEq: null, hulFyldt: false,
@@ -191,7 +193,7 @@ export function indlaesFil(raa: unknown, opt: { fraBruger?: boolean; dato?: stri
       if (Number.isFinite(m) && m >= 0 && m <= 1) f.alphaSus = m; else afvist.push({ felt: `laster[${h}].alphaSus`, vaerdi: d.alphaSus });
     }
     if (d.tilfaelde != null) {
-      if (['varig', 'ulykke', 'brand', 'jordskaelv'].includes(d.tilfaelde)) { if (d.tilfaelde !== 'varig') f.tilfaelde = d.tilfaelde; } else afvist.push({ felt: `laster[${h}].tilfaelde`, vaerdi: d.tilfaelde });
+      if (['varig', 'ulykke', 'brand', 'jordskaelv', 'udmattelse'].includes(d.tilfaelde)) { if (d.tilfaelde !== 'varig') f.tilfaelde = d.tilfaelde; } else afvist.push({ felt: `laster[${h}].tilfaelde`, vaerdi: d.tilfaelde });
     }
     if (f.tilfaelde === 'brand') {
       const bm = d.brandMin == null ? 60 : talFraFelt(d.brandMin);
@@ -212,7 +214,7 @@ export function indlaesFil(raa: unknown, opt: { fraBruger?: boolean; dato?: stri
 
 /** Felter med talværdi som standard, hvor null er tilladt (valgfrie produktdata o.l.). */
 const NULLBARE = new Set<string>([
-  'indstillinger.Ec', 'brand.sigmaRkSFi', 'brand.a', 'brand.tauRkFi', 'seismik.agS', 'seismik.NRksEq', 'seismik.NRkpEq', 'seismik.VRksEq', 'seismik.tauRkEq', 'seismik.deltaNreq', 'seismik.deltaNeq', 'seismik.deltaVreq', 'seismik.deltaVeq', 'beton.kanter.xNeg', 'beton.kanter.xPos', 'beton.kanter.yNeg', 'beton.kanter.yPos', 'anker.As', 'anker.hovedSide', 'anker.scrN', 'anker.scrSp',
+  'indstillinger.Ec', 'brand.sigmaRkSFi', 'brand.a', 'brand.tauRkFi', 'udmattelse.gammaMcFat', 'udmattelse.dNRks', 'udmattelse.dNRkp', 'udmattelse.dVRks', 'seismik.agS', 'seismik.NRksEq', 'seismik.NRkpEq', 'seismik.VRksEq', 'seismik.tauRkEq', 'seismik.deltaNreq', 'seismik.deltaNeq', 'seismik.deltaVreq', 'seismik.deltaVeq', 'beton.kanter.xNeg', 'beton.kanter.xPos', 'beton.kanter.yNeg', 'beton.kanter.yPos', 'anker.As', 'anker.hovedSide', 'anker.scrN', 'anker.scrSp',
   'anker.NRksEta', 'anker.VRksEta', 'anker.M0RksEta', 'anker.ccrN', 'anker.ccrSp', 'anker.cmin', 'anker.dnom', 'anker.hmin', 'anker.k7', 'anker.k8', 'anker.smin',
   'beton.armering.ankerarmeringForskydning.antalBoejler', 'beton.armering.ankerarmeringForskydning.antalLoekker', 'beton.armering.ankerarmeringForskydning.cd',
   'beton.armering.ankerarmeringForskydning.es', 'beton.armering.ankerarmeringForskydning.eta1', 'beton.armering.ankerarmeringForskydning.l1',
