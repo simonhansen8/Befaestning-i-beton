@@ -5,7 +5,7 @@ import { diagnostikArmering, diagnostikArmeringsDaeklag, diagnostikKombination, 
 import type { Diagnostik } from './diagnostik';
 import { beregnKombination, vaelgArmeringsKant, type KombinationsResultat } from './kombination';
 import { BRANDKLASSER, sigmaRkSFi, STANDARD_BRAND, type BrandModel, type Brandminutter } from './brand';
-import { diagnostikBrand, diagnostikSeismik, diagnostikUdmattelse } from './diagnostik-tilfaelde';
+import { diagnostikBrand, diagnostikSeismik, diagnostikUdmattelse, diagnostikGenerelt } from './diagnostik-tilfaelde';
 import { STANDARD_SEISMIK, type SeismikModel } from './seismik';
 import { beregnUdmattelse, STANDARD_UDMATTELSE, type UdmattelseModel } from './udmattelse';
 import type { Last } from './loads';
@@ -72,6 +72,7 @@ export function beregnProjekt(m: Projektmodel): ProjektResultat {
     ...validerModel(m, ind, fck, m.indstillinger?.sigmaAdm ?? 0),
     ...afvigelserFraDkNa(ind, p.gamma3),
     ...diagnostikArmeringsDaeklag(m as never),
+    ...diagnostikGenerelt(m as never),
   ];
   const base = { indstillinger: ind, partialkoefficienter: p, staal: st, fck, Ec };
   if (modelDiag.some((d) => d.niveau === 'fejl')) {

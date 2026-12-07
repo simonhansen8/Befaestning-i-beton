@@ -92,3 +92,13 @@ export function diagnostikUdmattelse(m: Kernemodel, u: UdmattelseModel, r: Udmat
   e.push(diag('info', 'udm-prekvalifikation', U('8.1(5)'), null));
   return e;
 }
+
+/** Generelle forudsætninger i 7.1 som programmet ikke kan kontrollere: vises som oplysninger. */
+export function diagnostikGenerelt(m: Kernemodel): Diagnostik[] {
+  const e: Diagnostik[] = [];
+  const k = m.beton.kanter;
+  if (m.opstilling.anker.length > 1 || [k.xNeg, k.xPos, k.yNeg, k.yPos].some((v) => v != null)) e.push(diag('info', 'norm-71-tolerancer', EN('7.1(6)'), null));
+  if (m.opstilling.anker.length > 1) e.push(diag('info', 'norm-71-gruppeafstand', EN('7.1(7)'), null));
+  if (m.anker.type === 'indlimet') e.push(diag('info', 'norm-71-opgivne-huller', EN('7.1(8)'), null));
+  return e;
+}
