@@ -72,56 +72,60 @@ export function armKontrol(m: Model, k: any, valg: ArmValg): KontrolPost[] {
     const f = k?.forankT, l = k?.forank?.T;
     if (f && l) {
       const ok = f.udenForKeglen >= l.lbd - 0.5;
-      push(ok ? 'ok' : 'fejl', `Forankring uden for brudkeglen: ${dk(f.udenForKeglen)} mm ≥ l_bd = ${dk(l.lbd)} mm${f.foering === 'stoed' ? ' (føres forbi keglen og stødes)' : f.antaget ? ' (ender i h_ef – ikke angivet)' : ''}`, 'EN 1992-1-1, 8.4.4 (jf. EN 1992-4, 7.2.1.2(2)d)');
+      push(ok ? 'ok' : 'fejl', `Forankring uden for brudkeglen: ${dk(f.udenForKeglen)} mm ≥ l_bd = ${dk(l.lbd)} mm${f.foering === 'stoed' ? ' (føres forbi keglen og stødes)' : f.antaget ? ' (ender i h_ef – ikke angivet)' : ''}`, 'EN 1992-4, 7.2.1.2(2)e (l_bd efter EN 1992-1-1, 8.4.4)');
       push(f.endeDybde <= be.h - (be.cnom ?? 30) + 1e-9 ? 'ok' : 'fejl', `Benenes ende (${dk(f.endeDybde)} mm) ligger inden for elementet, h = ${dk(be.h)} mm minus dæklag`, 'EN 1992-1-1, 4.4.1');
     }
     push('info', `Bukkediameter ≥ ${dk(dornDiameter(p))} mm (${p <= 16 ? '4' : '7'}⌀) – tegnet med denne dorn`, 'EN 1992-1-1, Tabel 8.1N');
-    for (const [id, navn] of [['N_re', 'Armeringens flydning'], ['N_a', 'Forankring i brudlegemet'], ['N_cre', 'Betonkegle ved armeringens ende']] as const) kunMed(udn(k, id, navn, 'EN 1992-4, 7.2.1.2'));
+    kunMed(udn(k, 'N_re', 'Armeringens flydning', 'EN 1992-4, 7.2.1.9.1, (7.31)'));
+    kunMed(udn(k, 'N_a', 'Forankring i brudlegemet', 'EN 1992-4, 7.2.1.9.2, (7.32)-(7.33)'));
+    kunMed(udn(k, 'N_cre', 'Betonkegle ved armeringens ende', 'EN 1992-4, 7.2.1.2(2)e'));
     return out;
   }
 
   if (valg === 'forskydning') {
     const v = be.armering.ankerarmeringForskydning, a = k?.armV, p = v.diameter || 10;
-    push(p <= 16 ? 'ok' : 'fejl', `Diameter ⌀${dk(p)} ≤ 16 mm`, 'EN 1992-4, 7.2.2.2(3)');
-    push(v.fyk <= 600 ? 'ok' : 'fejl', `f_yk,re = ${dk(v.fyk)} MPa ≤ 600 MPa`, 'EN 1992-4, 7.2.2.2(3)');
-    if (!k?.armKant) { push('fejl', 'Ingen fri kant med forreste række – forskydningsarmeringen vender mod en fri kant og kan ikke regnes uden den', 'EN 1992-4, 7.2.2.6, fig. 7.10'); return out; }
+    push(p <= 16 ? 'ok' : 'fejl', `Diameter ⌀${dk(p)} ≤ 16 mm`, 'EN 1992-4, 7.2.2.2(3)b');
+    push(v.fyk <= 600 ? 'ok' : 'fejl', `f_yk,re = ${dk(v.fyk)} MPa ≤ 600 MPa`, 'EN 1992-4, 7.2.2.2(3)b og 7.2.2.6.2');
+    if (!k?.armKant) { push('fejl', 'Ingen fri kant med forreste række – forskydningsarmeringen vender mod en fri kant og kan ikke regnes uden den', 'EN 1992-4, 7.2.2.2(3)e, fig. 7.10'); return out; }
     const c1 = k.kantbrud?.forreste?.[k.armKant.kant]?.c1 as number | undefined;
     if (a?.form === 'overflade' && a.alle) {
       for (const b of a.alle as { pos: number; l1: number; virksom: boolean; konflikt: boolean; v: number }[]) {
-        const ref = 'EN 1992-4, 7.2.2.6, fig. 7.10';
+        const ref = 'EN 1992-4, 7.2.2.2(3)c-d, fig. 7.10 a';
         if (b.konflikt) push('fejl', `Stang ved ${dk(b.pos)} mm går gennem et anker og kan ikke udføres`, ref);
         else if (c1 != null && Math.abs(b.v) > 0.75 * c1 + 1e-9) push('fejl', `Stang ved ${dk(b.pos)} mm ligger ${dk(Math.abs(b.v))} mm fra ankeret – uden for 0,75·c₁ = ${dk(0.75 * c1)} mm`, ref);
         else if (a.l1min != null && b.l1 < a.l1min - 1e-9) push('fejl', `Stang ved ${dk(b.pos)} mm: l₁ = ${dk(b.l1)} mm < ${dk(a.l1min)} mm (${v.krog ? '4⌀' : '10⌀'})`, ref);
         else push('ok', `Stang ved ${dk(b.pos)} mm: inden for 0,75·c₁ og l₁ = ${dk(b.l1)} mm ≥ ${dk(a.l1min ?? 0)} mm`, ref);
       }
     } else if (a?.boejler) {
-      for (const [i, b] of (a.boejler as { pos: number; virksom: boolean }[]).entries()) push(b.virksom ? 'ok' : 'fejl', `${v.type === 'boejle' ? 'Bøjle' : 'Løkke'} ${i + 1} (${dk(b.pos)} mm fra ankeret) inden for 0,5·c₁ = ${dk(a.zone ?? 0)} mm`, 'EN 1992-4, 7.2.2.6, fig. 7.10');
+      for (const [i, b] of (a.boejler as { pos: number; virksom: boolean }[]).entries()) push(b.virksom ? 'ok' : 'fejl', `${v.type === 'boejle' ? 'Bøjle' : 'Løkke'} ${i + 1} (${dk(b.pos)} mm fra ankeret) inden for 0,5·c₁ = ${dk(a.zone ?? 0)} mm`, 'programmets fortolkning – ikke et eksplicit normkrav (7.2.2.2(4): ingen forankringsdokumentation, kontakt til skaftet)');
     } else if (a) {
-      push(a.virksom ? 'ok' : 'fejl', `${dk(a.antalVirksomme)} virksomme ben pr. anker`, 'EN 1992-4, 7.2.2.6, fig. 7.10');
+      push(a.virksom ? 'ok' : 'fejl', `${dk(a.antalVirksomme)} virksomme ben pr. anker`, 'EN 1992-4, 7.2.2.2(4), 7.2.2.6.2');
     }
     const l = k?.forank?.V;
-    if (l) push('info', `Forankring uden for brudlegemet: l_bd = ${dk(l.lbd)} mm (σ_sd = ${dk(l.sigmaSd)} MPa) – tegnet som gul forlængelse`, 'EN 1992-1-1, 8.4.4');
+    if (l) push('info', `Forankring uden for brudlegemet: l_bd = ${dk(l.lbd)} mm (σ_sd = ${dk(l.sigmaSd)} MPa) – tegnet som gul forlængelse`, 'EN 1992-4, 7.2.2.2(2) (l_bd efter EN 1992-1-1, 8.4.4)');
     push('info', `Bukkediameter ≥ ${dk(dornDiameter(p))} mm (${p <= 16 ? '4' : '7'}⌀) – tegnet med denne dorn`, 'EN 1992-1-1, Tabel 8.1N');
     if (v.type === 'overflade') {
       const dia = v.kantstangDiameter;
       push(dia != null && dia > 0 ? 'ok' : 'fejl', dia != null && dia > 0 ? `Kantstang ⌀${dk(dia)} langs kanten er angivet` : 'Kantstang langs kanten mangler (skal altid forefindes ved overfladearmering)', 'EN 1992-4, 7.2.2.2(3)f');
       push(v.bekraeftKantstang || (dia != null && dia > 0) ? 'ok' : 'info', 'Kantstangen eftervises med trykstivere (V_ek)', 'EN 1992-4, 7.2.2.2(3)f');
     }
-    for (const [id, navn] of [['V_re', 'Armeringens flydning'], ['V_a', 'Forankring i brudlegemet'], ['V_ek', 'Kantstang (trykstivere)']] as const) kunMed(udn(k, id, navn, 'EN 1992-4, 7.2.2.6'));
+    kunMed(udn(k, 'V_re', 'Armeringens flydning', 'EN 1992-4, 7.2.2.6.2, (7.51)'));
+    kunMed(udn(k, 'V_a', 'Forankring i brudlegemet', 'EN 1992-4, 7.2.2.6.3(2), (7.52)-(7.53)'));
+    kunMed(udn(k, 'V_ek', 'Kantstang (trykstivere)', 'EN 1992-4, 7.2.2.2(3)f'));
     return out;
   }
 
   // kantarmering (ψre,V): samme krav som beregningen (psiReVMangler) – én post pr. krav
   const a = be.armering, c1 = Math.min(...Object.values((k?.kantbrud?.kanterPr ?? {}) as Record<string, { R: { c1: number } }>).map((x) => x.R.c1), Infinity);
   const mangler = psiReVMangler({ revnet: !!be.revnet, kantarmering: 'boejler', hef, cnom: be.cnom ?? 30, afstand: a.kantarmeringAfstand, diameter: a.kantarmeringDiameter, c1: Number.isFinite(c1) ? c1 : Infinity });
-  const ref = 'EN 1992-4, 7.2.2.5(13)';
+  const ref = 'EN 1992-4, 7.2.2.5(13)', progRef = 'programmets krav – ikke angivet i 7.2.2.5(13)';
   const krav: [string, string][] = [
     ['urevnet', 'Betonen er revnet'], ['hef', `h_ef = ${dk(hef)} mm ≥ 2,5·c_nom = ${dk(2.5 * (be.cnom ?? 30))} mm`], ['a-mangler', 'Bøjleafstand a er angivet'],
     ['a>100', `a = ${a.kantarmeringAfstand != null ? dk(a.kantarmeringAfstand) : '–'} mm ≤ 100 mm`], ['a>2c1', Number.isFinite(c1) ? `a ≤ 2·c₁ = ${dk(2 * c1)} mm` : 'a ≤ 2·c₁'], ['dia<12', `Kantstang ⌀${a.kantarmeringDiameter != null ? dk(a.kantarmeringDiameter) : '–'} ≥ 12 mm`],
   ];
-  for (const [kode, tekst] of krav) if (kode !== 'a>2c1' || Number.isFinite(c1)) push(mangler.includes(kode as never) ? 'fejl' : 'ok', tekst, ref);
+  for (const [kode, tekst] of krav) if (kode !== 'a>2c1' || Number.isFinite(c1)) push(mangler.includes(kode as never) ? 'fejl' : 'ok', tekst, kode === 'dia<12' ? progRef : kode === 'hef' ? ref + ' (h_ef ≥ 2,5 × dæklaget)' : ref);
   push(mangler.length ? 'info' : 'ok', mangler.length ? 'ψre,V = 1,0 (kravene er ikke alle opfyldt)' : 'ψre,V = 1,4 (alle krav opfyldt)', ref);
   const bs = a.kantarmeringBredde ?? 150, dkb = a.kantarmeringDiameter;
-  if (dkb) push(bs >= 10 * dkb ? 'ok' : 'fejl', `Ben ind i elementet ${dk(bs)} mm ≥ 10⌀ = ${dk(10 * dkb)} mm`, 'EN 1992-1-1, 8.4.4 (forankring)');
+  if (dkb) push(bs >= 10 * dkb ? 'info' : 'fejl', `Ben ind i elementet ${dk(bs)} mm ${bs >= 10 * dkb ? '≥' : '<'} 10⌀ = ${dk(10 * dkb)} mm`, 'programmets tegnekrav – ikke et normkrav');
   return out;
 }
