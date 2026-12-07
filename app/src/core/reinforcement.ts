@@ -229,7 +229,8 @@ export function armeringForskydningVirkning(p: VirkningVInput): ArmeringV {
   const a = e ? e.ankre.length : 1;
   const l = t.benPrAnker ?? Math.floor((t.antalBenIAlt ?? 0) / a);
   let c = l, u: number | null = null, h: number | null = null, stg: Staenger[] | null = null;
-  let boejler: ArmeringV['boejler'] = null, zone: number | null = null;
+  let boejler: ArmeringV['boejler'] = null;
+  const zone: number | null = null;
   let ov: Pick<ArmeringV, 'alle' | 'delte' | 'sammenfald' | 'konflikter' | 'stangAfstand'> = {};
   // ⌀ ≤ 16 mm gælder al ankerarmering (7.2.1.2(2)a / 7.2.2.2(3)); felternes grænse er den samme for alle udformninger
   if (dia > 16) mangler.push('dia-over-16');
@@ -254,13 +255,10 @@ export function armeringForskydningVirkning(p: VirkningVInput): ArmeringV {
     }
   } else {
     const n = form === 'boejle' ? (t.antalBoejler ?? Math.max(1, Math.ceil((l * a) / 2))) : (t.antalLoekker ?? Math.max(1, Math.ceil(l / 2)));
-    let ne = n;
-    if (t.afstandBoejler != null && t.afstandBoejler > 0) {
-      // bøjler/løkker følger efter hinanden ind i elementet med afstanden s; kun dem inden for 0,5·c1 regnes med (fortolkning, skal verificeres)
-      zone = 0.5 * (e ? e.R.c1 : Infinity);
-      boejler = Array.from({ length: n }, (_v, j) => ({ pos: j * t.afstandBoejler!, virksom: j * t.afstandBoejler! <= zone! + 1e-9 }));
-      ne = boejler.filter((b) => b.virksom).length;
-    }
+    const ne = n;
+    // Bøjler/løkker omslutter skaftet og ligger an mod det (7.2.2.2(4)); normen stiller ingen zone- eller afstandskrav (tidligere 0,5·c1 var programmets fortolkning og er fjernet).
+    // Afstanden bruges kun til tegningen; alle regnes med.
+    if (t.afstandBoejler != null && t.afstandBoejler > 0) boejler = Array.from({ length: n }, (_v, j) => ({ pos: j * t.afstandBoejler!, virksom: true }));
     c = form === 'boejle' ? (2 * ne) / a : 2 * ne;
   }
   if (form !== 'boejle' && !(c >= 1)) mangler.push('intet-virksomt-ben-forreste');

@@ -289,10 +289,11 @@ describe('armeringen i 3D kan udføres: ingen stænger gennem ankre eller hinand
       expect(mn).toBeLessThan(0.5); // ligger an mod bøjlen
     }
   });
-  it('ψre,V-noten bruger samme krav som beregningen (⌀ ≥ 12, revnet beton)', async () => {
+  it('ψre,V-noten bruger samme krav som beregningen (a ≤ 100, revnet beton; intet diameterkrav)', async () => {
     const tekst = async (f: (i: any) => void) => (await beregn((i) => { Object.assign(i.beton.armering, { kantarmering: 'boejler', kantarmeringDiameter: 12, kantarmeringAfstand: 100 }); f(i); })).s.noter.find((n) => n.startsWith('krav ψre,V'))!;
     expect(await tekst(() => {})).toContain('(opfyldt)');
-    expect(await tekst((i) => { i.beton.armering.kantarmeringDiameter = 10; })).toContain('IKKE opfyldt: ⌀ < 12 mm');
+    expect(await tekst((i) => { i.beton.armering.kantarmeringDiameter = 10; })).toContain('(opfyldt)');
+    expect(await tekst((i) => { i.beton.armering.kantarmeringAfstand = 120; })).toContain('IKKE opfyldt: a > 100 mm');
     expect(await tekst((i) => { i.beton.revnet = false; })).toContain('IKKE opfyldt: betonen er urevnet');
   });
 });

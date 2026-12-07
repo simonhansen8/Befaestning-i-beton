@@ -86,7 +86,7 @@ export function validerModel(m: ValideringsModel, ind: Indstillinger, fck: numbe
   const ar = s.armering;
   if (ar.kantarmering === 'boejler' && s.revnet && i.hef < 2.5 * s.cnom) e.push(diag('advarsel', 'psi-re-v-hef-for-lille', EN('7.2.2.5'), 'beton.armering.kantarmering', { hef: i.hef, grænse: 2.5 * s.cnom }));
   if (ar.kantarmering === 'boejler' && s.revnet) {
-    if (ar.kantarmeringAfstand == null || ar.kantarmeringDiameter == null || ar.kantarmeringAfstand > 100 || ar.kantarmeringDiameter < 12) e.push(diag('advarsel', 'psi-re-v-krav-ikke-opfyldt', EN('7.2.2.5'), 'beton.armering.kantarmeringAfstand'));
+    if (ar.kantarmeringAfstand == null || ar.kantarmeringAfstand > 100) e.push(diag('advarsel', 'psi-re-v-krav-ikke-opfyldt', EN('7.2.2.5'), 'beton.armering.kantarmeringAfstand'));
     else e.push(diag('info', 'psi-re-v-krav-pr-kant', EN('7.2.2.5'), 'beton.armering.kantarmeringAfstand'));
   }
   if (ar.ankerarmeringTraek.aktiv) {
