@@ -21,6 +21,8 @@ export interface KegleInput {
   momentfaktor?: { C: number; NEd_g: number; z: number; cMinAlle: number } | null;
   /** Overstyret hef (bruges af armeringsmodulet): ccr/scr = 1,5·hef og 3·hef. */
   hefOverstyring?: number | null;
+  /** Faktor på N⁰Rk,c (brand, EN 1992-4 D.4.2.2: hef/200 og 0,8 over 90 min). */
+  n0Faktor?: number;
 }
 
 export interface KegleResultat {
@@ -47,7 +49,7 @@ export function betonkegle(p: KegleInput): KegleResultat {
     smal = { cmax, smax, h1, h2, nKanter: kantMin.length };
   }
   const ccr = (ccrN0 * hefE) / hef, scr = (scrN0 * hefE) / hef;
-  const N0 = k1 * Math.sqrt(p.fck) * hefE ** 1.5;
+  const N0 = k1 * Math.sqrt(p.fck) * hefE ** 1.5 * (p.n0Faktor ?? 1);
   const U = projiceretAreal(p.ankre, scr, p.kanter);
   const A0 = scr * scr;
   const c = minKantafstand(p.ankre, p.kanter);

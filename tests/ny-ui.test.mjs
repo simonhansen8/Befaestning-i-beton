@@ -255,3 +255,25 @@ test('ny UI: rapport kan vælge ligninger til og fra', async () => {
     assert.equal(await aabn(), 0);
   } finally { await browser.close(); }
 });
+
+test('ny UI: tilfælde pr. lastkombination (ulykke og brand) vælges i lasttabellen og vises i resultatet', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const page = await browser.newPage();
+    const fejl = [];
+    page.on('pageerror', (e) => fejl.push(String(e)));
+    await page.goto(pathToFileURL(DIST).href);
+    await page.waitForSelector('.hoved');
+    assert.equal(await page.locator('details.sektion summary:has-text("Brand (Anneks D)")').count(), 0, 'brandsektionen skjules uden brandkombination');
+    // vælg Brand i første lastkombination
+    await page.locator('details.sektion:has(summary:has-text("Laster")) tbody tr').first().locator('select').first().selectOption('brand');
+    await page.waitForSelector('details.sektion summary:has-text("Brand (Anneks D)")');
+    const k = await page.evaluate(() => window.__ny.store.tilstand.resultat.kombinationer[0]);
+    assert.equal(k.tilfaelde, 'brand');
+    assert.equal(k.brandMin, 60);
+    assert.ok((await page.locator('.kombi button').first().innerText()).includes('(R60)'));
+    await page.locator('details.sektion:has(summary:has-text("Laster")) tbody tr').nth(1).locator('select').first().selectOption('ulykke');
+    assert.ok((await page.locator('.kombi button').nth(1).innerText()).includes('(ulykke)'));
+    assert.deepEqual(fejl, []);
+  } finally { await browser.close(); }
+});

@@ -1,5 +1,6 @@
 // Samlet eftervisning af én lastkombination: alle brudformer og interaktion. Rene tal; ingen tekst.
 import { eftervisBond, type BondResultat } from './bond';
+import { brandFaktor25, brandKeglefaktor, type BrandValg } from './brand';
 import { eftervisBetonkegle, type KegleResultat } from './cone';
 import { fckAf } from './concrete';
 import { kantbrud, type KantbrudResultat } from './edgebreakout';
@@ -16,7 +17,7 @@ import { harLoeftestang, pryout, staalbrudForskydning } from './shear';
 import type { Indstillinger } from './settings';
 import { spaltning, type SpaltningMellem } from './splitting';
 import type { AnkerStaal } from './steel';
-import { hovedareal, staalbrudTraek, traekOversigt, udtraekning, type TraekOversigt } from './tension';
+import { hovedareal, staalbrudTraek, traekOversigt, udnyttelse, udtraekning, type TraekOversigt } from './tension';
 
 export interface KernemodelAnker {
   type: 'indstoebt' | 'indlimet'; d: number; dnom?: number | null; hef: number;
@@ -85,12 +86,30 @@ const trad = (b: { id: string; relevant: boolean; udnyttelse: number | null; sty
 const fraTraek = (e: { id: string; relevant: boolean; NEd: number; NRd: number; NRk: number; udnyttelse: number | null; styrendeAnker: number | number[] | null }) =>
   trad(e, e.NEd, e.NRd, e.NRk);
 
+export interface KombinationsValg {
+  /** Brand (EN 1992-4, Anneks D): konservative brandresistenser; ankerarmering og kantarmering medregnes ikke. */
+  brand?: BrandValg;
+}
+
 export function beregnKombination(
-  m: Kernemodel, st: AnkerStaal, p: Partialkoefficienter, ind: Indstillinger, lk: Last, Ec: number, alphaSus: number,
+  m0: Kernemodel, st0: AnkerStaal, p: Partialkoefficienter, ind: Indstillinger, lk: Last, Ec: number, alphaSus: number, valg: KombinationsValg = {},
 ): KombinationsResultat {
+  const brand = valg.brand;
+  // Brand: ankerarmering og kantarmering medregnes ikke (Anneks D dækker dem ikke); stålstyrker følger tabel D.1/D.2 (se nedenfor).
+  const m: Kernemodel = brand
+    ? { ...m0, beton: { ...m0.beton, armering: { ...m0.beton.armering, kantarmering: 'ingen', splitArmering: false, ankerarmeringTraek: { ...m0.beton.armering.ankerarmeringTraek, aktiv: false }, ankerarmeringForskydning: { ...m0.beton.armering.ankerarmeringForskydning, aktiv: false } } } }
+    : m0;
+  const st = st0;
   const ankre = m.opstilling.anker, ar = m.beton.armering;
   const indl = m.anker.type === 'indlimet';
-  const fckRaa = fckAf(m.beton), fck = Math.min(fckRaa, 60);
+  const fckRaa = fckAf(m.beton);
+  // Brand: alle betonbrudformer regnes for revnet C20/25 (D.4.2.2, D.4.2.3, D.4.3.3).
+  const fck = brand ? 20 : Math.min(fckRaa, 60);
+  const revnet = brand ? true : m.beton.revnet;
+  const NRksFi = brand ? brand.sigma * st.As : null;
+  const Wel0 = (Math.PI * Math.sqrt((4 * st.As) / Math.PI) ** 3) / 32;
+  const hefB = m.anker.hef;
+  const n0Faktor = brand ? brandKeglefaktor(hefB, brand.minutter) : undefined;
   const stor = m.plade.hulfrigang === 'stor';
   const f = fordelTraek(ankre, st.As, m.plade, lk, { Es: ind.Es, Ec, kanter: m.beton.kanter });
   const t = traekOversigt(ankre, f.F, f);
@@ -101,25 +120,34 @@ export function beregnKombination(
   const out: Brudform[] = [];
 
   // ---- træk
-  const N_s = staalbrudTraek({ As: st.As, fuk: st.fuk, NRksEta: m.anker.NRksEta, gammaMs: p.gammaMs }, t);
+  const N_s = staalbrudTraek({ As: st.As, fuk: st.fuk, NRksEta: brand ? NRksFi : m.anker.NRksEta, gammaMs: p.gammaMs }, t);
   out.push(fraTraek(N_s));
-  const kegle = { hef: m.anker.hef, fck, revnet: m.beton.revnet, indlimet: indl, kcrN: m.anker.kcrN, kucrN: m.anker.kucrN, ccrN: m.anker.ccrN, scrN: m.anker.scrN, kanter: m.beton.kanter, afskalning: ar.afskalning };
+  const kegle = { hef: m.anker.hef, fck, revnet, indlimet: indl, kcrN: m.anker.kcrN, kucrN: m.anker.kucrN, ccrN: brand ? 2 * hefB : m.anker.ccrN, scrN: brand ? 4 * hefB : m.anker.scrN, kanter: m.beton.kanter, afskalning: ar.afskalning, n0Faktor };
   const bondProdukt = { d: m.anker.d, tauRkCr: m.anker.tauRkCr, tauRkUcr: m.anker.tauRkUcr, psiC: m.anker.psiC, kcrN: m.anker.kcrN, kucrN: m.anker.kucrN };
-  const N_p = indl
-    ? eftervisBond({ produkt: bondProdukt, hef: m.anker.hef, fck, revnet: m.beton.revnet, kanter: m.beton.kanter, afskalning: ar.afskalning, alphaSus, psi0Sus: m.anker.psi0Sus, gammaMp: p.gammaMp }, t)
-    : udtraekning({ fck, revnet: m.beton.revnet, ah: hovedareal(m.anker), gammaMp: p.gammaMp }, t);
+  const N_p0 = indl
+    ? eftervisBond(brand
+      ? { produkt: { ...bondProdukt, tauRkCr: brand.tauFi, tauRkUcr: brand.tauFi, psiC: 1 }, hef: m.anker.hef, fck, revnet, kanter: m.beton.kanter, afskalning: ar.afskalning, alphaSus: 0, psi0Sus: 1, gammaMp: p.gammaMp }
+      : { produkt: bondProdukt, hef: m.anker.hef, fck, revnet, kanter: m.beton.kanter, afskalning: ar.afskalning, alphaSus, psi0Sus: m.anker.psi0Sus, gammaMp: p.gammaMp }, t)
+    : udtraekning({ fck, revnet, ah: hovedareal(m.anker), gammaMp: p.gammaMp }, t);
+  // Brand: udtrækning af indstøbt anker = 0,25·NRk,p (≤ 90 min) / 0,20·NRk,p (D.4.2.3); indlimet: τRk,fi fra ETA (mangler den, kan brudformen ikke eftervises).
+  const N_p = brand && !indl
+    ? { ...N_p0, NRk: N_p0.NRk * brandFaktor25(brand.minutter), NRd: N_p0.NRd * brandFaktor25(brand.minutter), udnyttelse: N_p0.relevant ? udnyttelse(N_p0.NEd, N_p0.NRd * brandFaktor25(brand.minutter)) : null }
+    : brand && indl && brand.tauFi == null
+      ? { ...N_p0, relevant: t.NEd_g > 0, NRk: 0, NRd: 0, udnyttelse: t.NEd_g > 0 ? Infinity : null }
+      : N_p0;
   out.push(fraTraek(N_p));
   const N_c = eftervisBetonkegle({ ...kegle, ankre: t.traekAnkre, e1: t.eN1, e2: t.eN2, momentfaktor: { C: f.C, NEd_g: t.NEd_g, z: t.z, cMinAlle } }, p.gammaMc, t, armT.virksom);
   out.push(fraTraek(N_c));
   const N_sp = spaltning({
     produkt: { indlimet: indl, ccrSp: m.anker.ccrSp, scrSp: m.anker.scrSp, hmin: m.anker.hmin, d: m.anker.d, d0: m.anker.d0, th: m.anker.th },
-    hef: m.anker.hef, h: m.beton.h, cnom: m.beton.cnom, fck, revnet: m.beton.revnet, kanter: m.beton.kanter, afskalning: ar.afskalning, splitArmering: ar.splitArmering,
+    hef: m.anker.hef, h: m.beton.h, cnom: m.beton.cnom, fck, revnet, kanter: m.beton.kanter, afskalning: ar.afskalning, splitArmering: ar.splitArmering,
     kcrN: m.anker.kcrN, kucrN: m.anker.kucrN, tauRkCr: m.anker.tauRkCr, tauRkUcr: m.anker.tauRkUcr, psiC: m.anker.psiC, psi0Sus: m.anker.psi0Sus,
     alphaSus, NRkp: indl ? undefined : (N_p as { NRk: number }).NRk, gammaMsp: p.gammaMsp, gammaMsRe: p.gammaMsRe,
   }, t);
-  out.push(fraTraek(N_sp));
-  const N_cb = indl ? { id: 'N_cb', relevant: false, NEd: 0, NRd: 0, NRk: 0, udnyttelse: null, styrendeAnker: null }
-    : sideblowout({ fck, revnet: m.beton.revnet, ah: hovedareal(m.anker), hef: m.anker.hef, h: m.beton.h, kanter: m.beton.kanter, gammaMc: p.gammaMc }, t);
+  // Brand: spaltning og sidebrud kræves ikke eftervist (D.4.2.4, D.4.2.5).
+  out.push(brand ? { id: 'N_sp', relevant: false, Ed: 0, Rd: 0, Rk: 0, udnyttelse: null, styrendeAnker: null } : fraTraek(N_sp));
+  const N_cb = brand || indl ? { id: 'N_cb', relevant: false, NEd: 0, NRd: 0, NRk: 0, udnyttelse: null, styrendeAnker: null }
+    : sideblowout({ fck, revnet, ah: hovedareal(m.anker), hef: m.anker.hef, h: m.beton.h, kanter: m.beton.kanter, gammaMc: p.gammaMc }, t);
   out.push(fraTraek(N_cb));
   const tr = eftervisTraekArmering({
     ar: ar.ankerarmeringTraek, virkning: armT, hef: m.anker.hef, fck, gammaMsRe: p.gammaMsRe, gammaMc: p.gammaMc, gammaCt: p.gammaCt, alphaCt: p.alphaCt, kegle,
@@ -130,13 +158,13 @@ export function beregnKombination(
   const lof = harLoeftestang(m.plade, m.anker.d);
   const V_s = staalbrudForskydning({
     ankre, V: v.V, mulig: v.mulig, F: f.F, NRd_s: N_s.NRd, stor, fuk: st.fuk, As: st.As, duktil: st.duktil, d: m.anker.d, dnom: m.anker.dnom ?? m.anker.d,
-    hef: m.anker.hef, fckRaw: fckRaa, k7: m.anker.k7, VRksEta: m.anker.VRksEta, M0RksEta: m.anker.M0RksEta, gammaMsV: p.gammaMsV,
+    hef: m.anker.hef, fckRaw: fckRaa, k7: brand ? 1 : m.anker.k7, VRksEta: brand ? NRksFi : m.anker.VRksEta, M0RksEta: brand ? 1.2 * Wel0 * brand.sigma : m.anker.M0RksEta, gammaMsV: p.gammaMsV,
     loeftestang: lof.medLoeftestang, afstandTilBeton: m.plade.afstandTilBeton || 0, pladeT: m.plade.t, lastHoejde: m.plade.lasthoejde ?? null, indspaending: m.plade.indspaending,
   });
   out.push(trad(V_s, V_s.VEd, V_s.VRd, V_s.VRk));
 
   const kantInput = {
-    ankre, kanter: m.beton.kanter, fck, revnet: m.beton.revnet, hef: m.anker.hef, dnom: m.anker.dnom ?? m.anker.d, h: m.beton.h, last: lk, fordeling: v, stor,
+    ankre, kanter: m.beton.kanter, fck, revnet, hef: m.anker.hef, dnom: m.anker.dnom ?? m.anker.d, h: m.beton.h, last: lk, fordeling: v, stor, v0Faktor: brand ? brandFaktor25(brand.minutter) : undefined,
     forresteRaekkeTol: ind.forresteRaekkeTol, gammaMcV: p.gammaMcV, cnom: m.beton.cnom,
     kantarmering: ar.kantarmering, kantarmeringAfstand: ar.kantarmeringAfstand, kantarmeringDiameter: ar.kantarmeringDiameter,
   };
@@ -149,7 +177,7 @@ export function beregnKombination(
   if (armV.virksom && armKant) V_c = kantbrud({ ...kantInput, daekket: { kant: armKant.kant, ids: armKant.ankre } });
 
   const V_cp = pryout({
-    ankre, V: v.V, Vx: v.Vx, Vy: v.Vy, mulig: v.mulig, k8: m.anker.k8, hef: m.anker.hef, indlimet: indl, bond: indl ? { produkt: bondProdukt } : undefined,
+    ankre, V: v.V, Vx: v.Vx, Vy: v.Vy, mulig: v.mulig, k8: m.anker.k8, hef: m.anker.hef, indlimet: indl, bond: indl && !brand ? { produkt: bondProdukt } : undefined,
     kegle, gammaMcV: p.gammaMcV, pryoutEnkeltanker: ind.pryoutEnkeltanker, armeringsFaktor: armV.virksom || armT.virksom ? 0.75 : 1,
   });
   out.push(trad(V_cp, V_cp.VEd, V_cp.VRd, V_cp.VRk));
@@ -189,7 +217,7 @@ export function beregnKombination(
   const detaljer: Detaljer = {
     gamma: { Ms: p.gammaMs, Mp: p.gammaMp, Mc: p.gammaMc, Msp: p.gammaMsp, McV: p.gammaMcV, MsV: p.gammaMsV, MsRe: p.gammaMsRe }, stor,
     N_s: { As: st.As, fuk: st.fuk, eta: m.anker.NRksEta ?? null },
-    N_p: indl ? { bond: (N_p as { mellem?: BondResultat }).mellem } : { ah: hovedareal(m.anker), k2: m.beton.revnet ? 7.5 : 10.5 },
+    N_p: indl ? { bond: (N_p as { mellem?: BondResultat }).mellem } : { ah: hovedareal(m.anker), k2: revnet ? 7.5 : 10.5 },
     N_c: (N_c as { mellem?: KegleResultat }).mellem, N_sp: (N_sp as { mellem?: SpaltningMellem }).mellem, N_cb: (N_cb as { styrende?: SideblowoutGruppe }).styrende,
     V_s: { As: st.As, fuk: st.fuk, loeftestang: lof.medLoeftestang, duktil: st.duktil },
     V_cp: { kegle: V_cp.kegle, k8: V_cp.k8, enkeltStyrer: V_cp.enkeltStyrer },

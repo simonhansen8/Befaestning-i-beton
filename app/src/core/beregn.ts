@@ -4,22 +4,33 @@ import { fckAf } from './concrete';
 import { diagnostikArmering, diagnostikArmeringsDaeklag, diagnostikKombination, diagnostikValgtArmeringskant } from './diagnostik-kombination';
 import type { Diagnostik } from './diagnostik';
 import { beregnKombination, vaelgArmeringsKant, type KombinationsResultat } from './kombination';
+import { BRANDKLASSER, brandPartialer, sigmaRkSFi, STANDARD_BRAND, type BrandModel, type Brandminutter } from './brand';
+import { diagnostikBrand } from './diagnostik-tilfaelde';
 import type { Last } from './loads';
 import { partialkoefficienter, type Partialkoefficienter } from './partials';
-import { parseIndstillinger, youngBeton, type IndstillingerInput, type Indstillinger } from './settings';
+import { indstillingerForSituation, parseIndstillinger, youngBeton, type IndstillingerInput, type Indstillinger, type Tilfaelde } from './settings';
 import { afledStaal, type AnkerStaal, type AnkerStaalInput } from './steel';
 import { afvigelserFraDkNa, validerModel, type ValideringsModel } from './validering';
 
-export type Projektlast = Last & { alphaSus?: number | null };
+export type Projektlast = Last & {
+  alphaSus?: number | null;
+  /** Dimensioneringstilfælde; udeladt = vedvarende/midlertidig (eller den globale `indstillinger.situation`). */
+  tilfaelde?: Tilfaelde;
+  /** Brandvarighed [min] for tilfældet 'brand' (30, 60, 90 eller 120; standard 60). */
+  brandMin?: Brandminutter;
+};
 
 export interface Projektmodel extends ValideringsModel {
   anker: ValideringsModel['anker'] & AnkerStaalInput & { staalklasse: string; gammaInst?: number };
   laster: Projektlast[];
   indstillinger?: IndstillingerInput & { sigmaAdm?: number };
+  /** Brandparametre (Anneks D); kun brugt af lastkombinationer med tilfældet 'brand'. */
+  brand?: Partial<BrandModel>;
 }
 
 export interface KombinationsOutput {
   index: number; navn: string; last: Last; alphaSus: number;
+  tilfaelde: Tilfaelde; brandMin: Brandminutter | null;
   resultat: KombinationsResultat; diagnostik: Diagnostik[];
   maksUdnyttelse: number; styrendeBrudform: string | null;
   /** Udnyttelse ≤ 1 og ingen fejl i kombinationen. */
@@ -60,17 +71,36 @@ export function beregnProjekt(m: Projektmodel): ProjektResultat {
   if (modelDiag.some((d) => d.niveau === 'fejl')) {
     return { tilstand: 'fejl', ok: false, diagnostik: modelDiag, ...base, armeringskant: null, kombinationer: [], styrendeKombination: null, maksUdnyttelse: null, styrendeBrudform: null };
   }
-  const lk = m.laster.map((l) => ({ last: l as Last, alphaSus: l.alphaSus ?? m.anker.alphaSus }));
-  const valgt = vaelgArmeringsKant(m, st, p, ind, lk, Ec);
+  const global: Tilfaelde = ind.situation === 'ulykke' ? 'ulykke' : 'varig';
+  const lk = m.laster.map((l) => ({ last: l as Last, alphaSus: l.alphaSus ?? m.anker.alphaSus, tilfaelde: l.tilfaelde ?? global, brandMin: (l.tilfaelde === 'brand' ? (BRANDKLASSER.includes(l.brandMin as Brandminutter) ? l.brandMin : 60) : null) as Brandminutter | null }));
+  // Partialkoefficienter pr. dimensioneringstilfælde (ulykke: DK NA Tabel 4.1, højre kolonne; brand: Anneks D.2; seismik: som vedvarende, 4.4.2.2(2)).
+  const indVarig = indstillingerForSituation(m.indstillinger ?? {}, 'varig');
+  const indUlykke = indstillingerForSituation(m.indstillinger ?? {}, 'ulykke');
+  const ankerPartial = { type: m.anker.type, fuk: st.fuk, fyk: st.fyk, gammaInstIndlimet: m.anker.gammaInst };
+  const pVarig = partialkoefficienter(indVarig, ankerPartial);
+  const pTilfaelde = (t: Tilfaelde): { ind: Indstillinger; p: Partialkoefficienter } =>
+    t === 'ulykke' ? { ind: indUlykke, p: partialkoefficienter(indUlykke, ankerPartial) }
+      : t === 'brand' ? { ind: indVarig, p: brandPartialer(pVarig) } : { ind: indVarig, p: pVarig };
+  const brand: BrandModel = { ...STANDARD_BRAND, ...(m.brand ?? {}) };
+  // Forskydningsarmeringens kant vælges ud fra de kombinationer, hvor armeringen kan indgå (ikke brand).
+  const kandidater = lk.map((k, i) => ({ k, i })).filter((x) => x.k.tilfaelde !== 'brand');
+  const valgt0 = vaelgArmeringsKant(m, st, p, ind, kandidater.map((x) => x.k), Ec);
+  const valgt = valgt0 ? { ...valgt0, kombinationIndex: kandidater[valgt0.kombinationIndex]?.i ?? valgt0.kombinationIndex } : null;
   const mm = valgt
     ? { ...m, beton: { ...m.beton, armering: { ...m.beton.armering, ankerarmeringForskydning: { ...m.beton.armering.ankerarmeringForskydning, kant: valgt.kant } } } }
     : m;
   if (valgt) modelDiag.push(diagnostikValgtArmeringskant(valgt));
   const kombinationer: KombinationsOutput[] = lk.map((k, index) => {
-    const r = beregnKombination(mm, st, p, ind, k.last, Ec, k.alphaSus);
-    const diagnostik = [...diagnostikKombination(mm, ind, r, fck, k.alphaSus), ...diagnostikArmering(mm, r)];
+    const tp = pTilfaelde(k.tilfaelde);
+    const bv = k.tilfaelde === 'brand' ? { minutter: k.brandMin!, sigma: sigmaRkSFi({ staalklasse: m.anker.staalklasse, d: m.anker.d, hef: m.anker.hef, minutter: k.brandMin!, sigmaEta: brand.sigmaRkSFi }).sigma, tauFi: brand.tauRkFi ?? null } : null;
+    const r = beregnKombination(mm, st, tp.p, tp.ind, k.last, Ec, k.alphaSus, bv ? { brand: bv } : {});
+    const diagnostik = [
+      ...diagnostikKombination(mm, tp.ind, r, fck, k.alphaSus), ...diagnostikArmering(mm, r),
+      ...(bv ? diagnostikBrand(mm as never, brand, k.brandMin!, fck) : []),
+    ];
     return {
-      index, navn: k.last.navn ?? `LK${index + 1}`, last: k.last, alphaSus: k.alphaSus, resultat: r, diagnostik,
+      index, navn: k.last.navn ?? `LK${index + 1}`, last: k.last, alphaSus: k.alphaSus, tilfaelde: k.tilfaelde, brandMin: k.brandMin,
+      resultat: r, diagnostik,
       maksUdnyttelse: r.maksUdnyttelse, styrendeBrudform: r.styrendeBrudform,
       ok: r.maksUdnyttelse <= 1 && !diagnostik.some((d) => d.niveau === 'fejl'),
     };

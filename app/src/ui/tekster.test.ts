@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { TEKSTER, tekst } from './tekster';
 
 const mappe = new URL('../core/', import.meta.url);
-const kilder = readdirSync(mappe).filter((f) => /^(validering|diagnostik-kombination|inddata|indlaes|beregn)\.ts$/.test(f));
+const kilder = readdirSync(mappe).filter((f) => /^(validering|diagnostik-kombination|diagnostik-tilfaelde|inddata|indlaes|beregn)\.ts$/.test(f));
 const koder = new Set<string>();
 for (const f of kilder) {
   const s = readFileSync(new URL(f, mappe), 'utf8');
