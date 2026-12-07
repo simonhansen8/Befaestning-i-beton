@@ -48,6 +48,7 @@ test('ny UI: justeringsforslag kan beregnes og anvendes', async () => {
     // gør modellen overbelastet
     await page.evaluate(() => window.__ny.store.aendr((m) => { m.laster[0].N = 900000; }));
     await page.waitForFunction(() => window.__ny.store.tilstand.resultat.ok === false);
+    await page.click('[data-trin="kontrol"]');
     await page.click('text=Foreslå justeringer');
     await page.waitForSelector('.forslagsliste li', { timeout: 60000 });
     const foer = await page.evaluate(() => window.__ny.store.tilstand.resultat.maksUdnyttelse);
@@ -125,6 +126,7 @@ test('ny UI: Hilti-præsæt udfylder produktdata for indlimet anker', { skip: !f
     await page.goto(pathToFileURL(DIST).href);
     await page.waitForSelector('.hoved');
     await page.evaluate(() => window.__ny.store.aendr((m) => { m.anker.type = 'indlimet'; }));
+    await page.click('[data-trin="materialer"]');
     await page.waitForSelector('.praeset');
     await page.selectOption('.praesetvalg select >> nth=0', 'hilti');
     await page.selectOption('.praesetvalg select >> nth=1', '16');
@@ -144,6 +146,7 @@ test('ny UI: eget produkt kan gemmes og anvendes igen', { skip: !fs.existsSync(D
     await page.goto(pathToFileURL(DIST).href);
     await page.waitForSelector('.hoved');
     await page.evaluate(() => window.__ny.store.aendr((m) => { m.anker.type = 'indlimet'; m.anker.d0 = 22; m.anker.tauRkCr = 8.1; m.anker.produkt = 'Test ETA'; }));
+    await page.click('[data-trin="materialer"]');
     await page.selectOption('.praesetvalg select >> nth=0', 'eget');
     await page.fill('.praesetvalg input[type=text]', 'Leverandør X');
     await page.click('.praesetvalg button:text-is("Gem")');
@@ -264,6 +267,7 @@ test('ny UI: tilfælde pr. lastkombination (ulykke og brand) vælges i lasttabel
     page.on('pageerror', (e) => fejl.push(String(e)));
     await page.goto(pathToFileURL(DIST).href);
     await page.waitForSelector('.hoved');
+    await page.click('[data-trin="laster"]');
     assert.equal(await page.locator('details.sektion summary:has-text("Brand (Anneks D)")').count(), 0, 'brandsektionen skjules uden brandkombination');
     // vælg Brand i første lastkombination
     await page.locator('details.sektion:has(summary:has-text("Laster")) tbody tr').first().locator('select').first().selectOption('brand');
@@ -286,6 +290,7 @@ test('ny UI: jordskælv viser seismiksektionen og regner med αeq/αgap', async 
     page.on('pageerror', (e) => fejl.push(String(e)));
     await page.goto(pathToFileURL(DIST).href);
     await page.waitForSelector('.hoved');
+    await page.click('[data-trin="laster"]');
     assert.equal(await page.locator('details.sektion summary:has-text("Seismik")').count(), 0);
     await page.locator('details.sektion:has(summary:has-text("Laster")) tbody tr').first().locator('select').first().selectOption('jordskaelv');
     await page.waitForSelector('details.sektion summary:has-text("Seismik")');
@@ -294,6 +299,43 @@ test('ny UI: jordskælv viser seismiksektionen og regner med αeq/αgap', async 
     await page.locator('details.sektion summary:has-text("Seismik")').click();
     await page.locator('select[data-felt="seismik.option"]').selectOption('b');
     assert.ok(await page.evaluate(() => window.__ny.store.tilstand.resultat.kombinationer[0].resultat.brudformer.some((b) => b.id === 'S_b')));
+    assert.deepEqual(fejl, []);
+  } finally { await browser.close(); }
+});
+
+test('ny UI: arbejdsgang i trin og skift mellem beregning med og uden ankerarmering', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const page = await browser.newPage();
+    const fejl = [];
+    page.on('pageerror', (e) => fejl.push(String(e)));
+    await page.goto(pathToFileURL(DIST).href);
+    await page.waitForSelector('.hoved');
+    // trinlinjen har fem trin; geometri er første, og 3D-visningen er fremme fra start
+    assert.equal(await page.locator('.trinlinje .trin').count(), 5);
+    assert.equal(await page.getAttribute('[data-trinpanel]', 'data-trinpanel'), 'geometri');
+    await page.waitForSelector('.scene3d canvas');
+    // hvert trin viser sine egne felter
+    await page.click('[data-trin="materialer"]');
+    await page.waitForSelector('[data-felt="beton.klasse"]');
+    assert.equal(await page.locator('[data-felt="anker.hef"]').count(), 0);
+    await page.click('[data-trin="armering"]');
+    await page.waitForSelector('.armskift.armstor[data-armskift="uden"]');
+    // uden ankerarmering fra start; med slår både træk og forskydning til, og skiftet kan vendes uden at miste indstillinger
+    const aktiv = () => page.evaluate(() => { const a = window.__ny.store.tilstand.model.beton.armering; return [a.ankerarmeringTraek.aktiv, a.ankerarmeringForskydning.aktiv]; });
+    assert.deepEqual(await aktiv(), [false, false]);
+    await page.click('[data-armvalg="med"]');
+    await page.waitForFunction(() => window.__ny.store.tilstand.model.beton.armering.ankerarmeringTraek.aktiv === true);
+    assert.deepEqual(await aktiv(), [true, true]);
+    await page.waitForSelector('.armskift.armstor[data-armskift="med"]');
+    await page.click('[data-armvalg="uden"]');
+    await page.waitForFunction(() => window.__ny.store.tilstand.model.beton.armering.ankerarmeringTraek.aktiv === false);
+    assert.deepEqual(await aktiv(), [false, false]);
+    // kontrol: brudtabel, og trinnavigation frem og tilbage
+    await page.click('[data-trin="kontrol"]');
+    await page.waitForSelector('table.brud');
+    await page.click('.forrige');
+    assert.equal(await page.getAttribute('[data-trinpanel]', 'data-trinpanel'), 'laster');
     assert.deepEqual(fejl, []);
   } finally { await browser.close(); }
 });
