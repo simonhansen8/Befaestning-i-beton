@@ -7,11 +7,15 @@ import { brudlegemer } from './brudlegemer';
 
 type Model = Record<string, any>;
 
+/** Armeringen vælges i 3D som tre grupper: ankerarmering for træk, for forskydning og kantarmering (ψre,V). */
+export type ArmValg = 'traek' | 'forskydning' | 'kant';
+
 export interface Udstraekning { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }
 export type Del =
   | { type: 'boks'; rolle: 'beton' | 'plade' | 'brud'; x0: number; x1: number; y0: number; y1: number; z0: number; z1: number; afbrudt?: boolean }
   | { type: 'cyl'; rolle: 'skaft' | 'hoved' | 'moerik' | 'moertel'; x: number; y: number; z0: number; z1: number; r: number; sider: number; ankerId: number }
-  | { type: 'stang'; rolle: 'armering'; fra: [number, number, number]; til: [number, number, number]; r: number; inaktiv?: boolean; variant?: 'forankring' | 'tilbehoer' }
+  | { type: 'stang'; rolle: 'armering'; fra: [number, number, number]; til: [number, number, number]; r: number; inaktiv?: boolean; variant?: 'forankring' | 'tilbehoer'; valg?: ArmValg; markeret?: boolean; daempet?: boolean }
+  | { type: 'haandtag'; pos: [number, number, number]; akse: [number, number, number]; felt: string; vaerdi: number; min: number; max: number; trin: number; tekst: string; valg: ArmValg }
   | { type: 'cirkel'; x: number; y: number; z: number; radius: number }
   | { type: 'kegle'; rolle: 'brud'; x: number; y: number; zTop: number; hoejde: number; radius: number }
   | { type: 'linjer'; segmenter: [[number, number, number], [number, number, number]][] }
@@ -32,6 +36,7 @@ const q0x = (ankre: { x: number; y: number }[], w: 'x' | 'y' | 'xmax' | 'ymax'):
 const dk = (v: number, d = 1) => v.toFixed(d).replace('.', ',').replace('-', '−');
 
 type P3 = [number, number, number];
+export const armValgAf = (f: string): ArmValg => (f === 'traek' || f === 'traekFlade' ? 'traek' : f === 'forskydning' || f === 'forskydningKant' ? 'forskydning' : 'kant');
 /** Hovedets radius for et indstøbt anker (firkantet hoved: halv side). */
 const a2r = (a: Model): number | null => { const dh = a.hovedForm === 'firkant' ? (a.hovedSide ?? a.dh) : a.dh; return dh != null ? dh / 2 : null; };
 /** Cylinder (stang eller ankerdel) givet ved aksens endepunkter og radius. */
@@ -81,7 +86,7 @@ export function armeringsKollisioner(dele: Del[], gruppe: Map<Del, string>, ankr
   return [...fund.values()];
 }
 
-export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<string, number> | null, visBrud = false, visMaal = true, visLast = true, valgtBrud: string | null = null, visTilbehoer = true): Scene3DBeskrivelse {
+export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<string, number> | null, visBrud = false, visMaal = true, visLast = true, valgtBrud: string | null = null, visTilbehoer = true, armValg: ArmValg | null = null): Scene3DBeskrivelse {
   const a = m.anker, be = m.beton, pl = m.plade, ankre: { id: number; x: number; y: number }[] = m.opstilling.anker ?? [];
   const hef = a.hef, d = a.d, e = pl.afstandTilBeton ?? 0, t = pl.t;
   const indstoebt = a.type !== 'indlimet';
@@ -217,6 +222,18 @@ export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<str
         }
       }
     }
+    if (armValg === 'traek') {
+      // zonen 0,75·hef om hvert anker (7.2.1.2(2)c): benene skal ligge inden for den
+      for (const q of ankre) dele.push({ type: 'cirkel', x: q.x, y: q.y, z: 0.5, radius: 0.75 * hef });
+      const q = ankre[0]!, zt = -(at.daeklagTop ?? 40);
+      const u0: [number, number] = [Math.cos(th0), Math.sin(th0)], w0: [number, number] = [-Math.sin(th0), Math.cos(th0)];
+      const ben: P3 = [q.x + w0[0] * M + u0[0] * x, q.y + w0[1] * M + u0[1] * x, zt];
+      const H = (felt: string, pos: P3, akse: P3, vaerdi: number, min: number, max: number, trin: number, tekst: string) => dele.push({ type: 'haandtag', pos, akse, felt, vaerdi, min, max, trin, tekst, valg: 'traek' });
+      H('beton.armering.ankerarmeringTraek.afstand', ben, [u0[0], u0[1], 0], x, 5, Math.round(hef), 1, 'afstand x');
+      H('beton.armering.ankerarmeringTraek.daeklagTop', [ben[0], ben[1], zt], [0, 0, -1], -zt, 10, Math.max(20, Math.round(hef)), 1, 'dæklag c_top');
+      H('beton.armering.ankerarmeringTraek.planAfstand', [q.x + w0[0] * M, q.y + w0[1] * M, zt], [w0[0], w0[1], 0], M, Math.ceil(d / 2 + r), Math.round(0.75 * hef), 1, 'planafstand e');
+      if (at.foering === 'ingen') H('beton.armering.ankerarmeringTraek.forankringsdybde', [ben[0], ben[1], bundZ], [0, 0, -1], -bundZ, Math.ceil(-zKegle + 1), Math.max(Math.round(be.h - cn), 20), 5, 'forankringsdybde');
+    }
     if (visMaal) {
       const q = ankre[0]!, zt = -(at.daeklagTop ?? 40);
       const u0: [number, number] = [Math.cos(th0), Math.sin(th0)], w0: [number, number] = [-Math.sin(th0), Math.cos(th0)];
@@ -285,6 +302,13 @@ export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<str
           const ka = av.krog ? fE - Rh + ind : fE - rk, kz = av.krog ? zs - Rh + ind : zs - r - rk;
           stang(G(ka, lo, kz), G(ka, hi, kz), rk, { variant: 'tilbehoer', gruppe: nyGruppe('forskydningKant') });
         }
+        if (armValg === 'forskydning' && række[0] && fys.length) {
+          const q = række[0], c1h = kantAfst(q), bn = fys.reduce((a, b) => (Math.abs(b.vAbs - tvaers(q)) < Math.abs(a.vAbs - tvaers(q)) ? b : a), fys[0]!);
+          const sg = bn.vAbs - tvaers(q) < 0 ? -1 : 1, fE1 = langs(q) + c1h - cnom;
+          const H = (felt: string, pos: P3, akse: P3, vaerdi: number, min: number, max: number, tekst: string) => dele.push({ type: 'haandtag', pos, akse, felt, vaerdi, min, max, trin: 1, tekst, valg: 'forskydning' });
+          H('beton.armering.ankerarmeringForskydning.daekToAkse', G(fE1 - 0.35 * bn.l, bn.vAbs, zs), [0, 0, -1], -zs, 10, Math.max(20, Math.round(be.h / 2)), 'dæklag til aksen');
+          H('beton.armering.ankerarmeringForskydning.afstand', G(fE1 - 0.65 * bn.l, bn.vAbs, zs), [per[0] * sg, per[1] * sg, 0], av.afstand ?? Math.max(d * 1.8, 30), Math.ceil(d / 2 + r), Math.round(1.2 * 0.75 * c1h), 'afstand fra anker v');
+        }
         if (visMaal && række[0]) {
           const ek = k.brudformer?.find((x: { id: string }) => x.id === 'V_ek');
           const q = række[0], z0 = 0.5, c1 = kantAfst(q);
@@ -328,6 +352,7 @@ export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<str
             for (let i = 0; i + 1 < sti.length; i++) { const a2 = sti[i]!, b2 = sti[i + 1]!; if (Math.hypot(a2[0] - b2[0], a2[1] - b2[1]) > 1e-6) stang(G(a2[0] + sk, a2[1], z), G(b2[0] + sk, b2[1], z), r, { inaktiv: ia, gruppe }); }
             for (const vv of [lo, hi]) stang(G(bag + sk, vv, z), G(bag + sk - hale, vv, z), r, { inaktiv: ia, variant: 'forankring', gruppe });
           }
+          if (armValg === 'forskydning' && gr === grupper[0]) dele.push({ type: 'haandtag', pos: G(fore, (lo + hi) / 2, zs), akse: [0, 0, -1], felt: 'beton.armering.ankerarmeringForskydning.daekToAkse', vaerdi: -zs, min: 10, max: Math.max(20, Math.round(be.h / 2)), trin: 1, tekst: 'dæklag til aksen', valg: 'forskydning' });
           if (!kantstaenger.has(Math.round(fore * 10))) {
             // kantstang langs kanten (fig. 7.10 b/c, 7.2.2.2(3)f): ligger uden for bøjlernes lukkede ende mod kanten, gennemgående langs kanten
             // (én stang pr. række, også når hvert anker har sin egen løkke)
@@ -356,7 +381,7 @@ export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<str
       { fri: fri('xNeg'), langs: true, e0: x0, inw: 1, lo: y0 + c, hi: y1 - c, navn: 'xNeg' }, { fri: fri('xPos'), langs: true, e0: x1, inw: -1, lo: y0 + c, hi: y1 - c, navn: 'xPos' },
       { fri: fri('yNeg'), langs: false, e0: y0, inw: 1, lo: x0 + c, hi: x1 - c, navn: 'yNeg' }, { fri: fri('yPos'), langs: false, e0: y1, inw: -1, lo: x0 + c, hi: x1 - c, navn: 'yPos' },
     ];
-    let markeret = false;
+    let markeret = false, haandtagKant = false;
     // Ved et hjørne mellem to armerede kanter krydser de to kanters armering hinanden: kanterne langs x (y−/y+) lægges i laget indenfor
     // (⌀ + 1 mm længere inde fra over- og underside), og bøjlerne holdes fri af den vinkelrette kants bøjningszone (dorn + to stænger).
     const lagdelt = (fri('xNeg') || fri('xPos')) && (fri('yNeg') || fri('yPos'));
@@ -388,6 +413,12 @@ export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<str
           const t = t0 + i * a;
           const gruppe = nyGruppe('kantBoejle');
           for (let j2 = 0; j2 + 1 < sti.length; j2++) { const p1 = sti[j2]!, p2 = sti[j2 + 1]!; if (Math.hypot(p1[0] - p2[0], p1[1] - p2[1]) > 1e-6) stang(P(t, p1[0], p1[1]), P(t, p2[0], p2[1]), rk, { variant: 'forankring', gruppe }); }
+        }
+        if (armValg === 'kant' && !haandtagKant && n >= 1) {
+          haandtagKant = true;
+          const along: P3 = e2.langs ? [0, 1, 0] : [1, 0, 0], inad: P3 = e2.langs ? [e2.inw, 0, 0] : [0, e2.inw, 0];
+          dele.push({ type: 'haandtag', pos: P(t0 + a, s0, zt0), akse: along, felt: 'beton.armering.kantarmeringAfstand', vaerdi: a, min: 20, max: 300, trin: 5, tekst: 'bøjleafstand a', valg: 'kant' });
+          dele.push({ type: 'haandtag', pos: P(t0, s1, zt0), akse: inad, felt: 'beton.armering.kantarmeringBredde', vaerdi: bs, min: Math.ceil(2 * Rb + 2 * rk), max: Math.max(Math.round(be.h), 100), trin: 5, tekst: 'ben ind i elementet', valg: 'kant' });
         }
         if (visMaal && !markeret && n >= 1) {
           markeret = true;
@@ -464,6 +495,11 @@ export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<str
   if (aktiv('Mx')) dele.push({ type: 'bue', rolle: 'last', centrum: c, akse: 'x', radius: L * 0.32, fortegn: l.Mx! > 0 ? 1 : -1, tekst: `Mx = ${dk(l.Mx! / 1e6)} kNm`, felt: 'last:Mx', vaerdi: l.Mx! / 1e6, vinkel: 270 });
   if (aktiv('My')) dele.push({ type: 'bue', rolle: 'last', centrum: c, akse: 'y', radius: L * 0.32, fortegn: l.My! > 0 ? 1 : -1, tekst: `My = ${dk(l.My! / 1e6)} kNm`, felt: 'last:My', vaerdi: l.My! / 1e6, vinkel: 270 });
   if (aktiv('T')) dele.push({ type: 'bue', rolle: 'last', centrum: [0, 0, topZ + 2], akse: 'z', radius: Math.max(pl.bx, pl.by) * 0.42, fortegn: l.T! > 0 ? 1 : -1, tekst: `T = ${dk(l.T! / 1e6)} kNm`, felt: 'last:T', vaerdi: l.T! / 1e6, vinkel: 300 });
+  for (const [del, g] of gruppe) {
+    if (del.type !== 'stang') continue;
+    del.valg = armValgAf(g.split('#')[0]!);
+    if (armValg) { del.markeret = del.valg === armValg; del.daempet = !del.markeret; }
+  }
   if (!visTilbehoer) dele.splice(0, dele.length, ...dele.filter((x) => !(x.type === 'stang' && x.variant === 'tilbehoer')));
   if (!visLast) dele.splice(0, dele.length, ...dele.filter((x) => x.type !== 'pil' && x.type !== 'bue'));
   // Tekstnoter/advarsler hører ikke hjemme i selve 3D-visningen: de vises under den.
@@ -474,10 +510,10 @@ export function byg3d(m: Model, k: KombinationsResultat | null, last: Record<str
   const kombi = styr === 'NV_c';
   if (valgtBrud && k) {
     dele.push(...brudlegemer(valgtBrud, { m, k, ankre, x0, x1, y0, y1, dybde, hef, d }));
-  } else if (visBrud && k && (styr === 'N_c' || kombi)) {
+  } else if ((visBrud || armValg === 'traek') && k && (styr === 'N_c' || kombi || armValg === 'traek')) {
     for (const q of k.traek.traekAnkre) dele.push({ type: 'kegle', rolle: 'brud', x: q.x, y: q.y, zTop: 0, hoejde: hef, radius: 1.5 * hef });
   }
-  if (!valgtBrud && visBrud && k && (styr === 'V_c' || kombi) && k.kantbrud.styrende) {
+  if (!valgtBrud && (visBrud || armValg === 'forskydning' || armValg === 'kant') && k && (styr === 'V_c' || kombi || armValg === 'forskydning' || armValg === 'kant') && k.kantbrud.styrende) {
     const { kant, c1, ankre: ids } = k.kantbrud.styrende;
     const dir = { xNeg: [-1, 0], xPos: [1, 0], yNeg: [0, -1], yPos: [0, 1] }[kant as 'xNeg'] as [number, number];
     const per: [number, number] = [-dir[1], dir[0]];

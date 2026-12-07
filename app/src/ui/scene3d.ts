@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/examples/jsm/renderers/CSS2DRenderer.js';
-import type { Del, Scene3DBeskrivelse } from './model3d';
+import type { ArmValg, Del, Scene3DBeskrivelse } from './model3d';
 
 export type Kamera = 'iso' | 'top' | 'front' | 'side';
 const FARVE = { beton: 0xaab0ba, plade: 0x6e7684, staal: 0x2c323b, last: 0x7c3aed, arm: 0xb45309, forankring: 0xf59e0b, tilbehoer: 0x0f766e, inaktiv: 0x9ca3af, zone: 0xb45309, akse: 0x667085 };
@@ -15,6 +15,10 @@ export interface Scene3DValg {
   kanRettes?: (felt: string) => string | null;
   /** Anvender ny værdi; returnerer false, hvis den afvises. */
   ret?: (felt: string, vaerdi: number) => boolean;
+  /** Klik på armering vælger gruppen (null: klik ved siden af fravælger). */
+  vaelg?: (valg: ArmValg | null) => void;
+  /** Træk i et håndtag på valgt armering; endelig = musen er sluppet (til at samle fortryd-trin). */
+  retHaandtag?: (haandtag: Extract<Del, { type: 'haandtag' }>, vaerdi: number, endelig: boolean) => void;
 }
 
 export interface Scene3D {
@@ -22,6 +26,8 @@ export interface Scene3D {
   opdater(b: Scene3DBeskrivelse): void;
   saetKamera(k: Kamera, animer?: boolean): void;
   tegn(): void;
+  /** Skærmposition (klientkoordinater) af et håndtag – til test. */
+  haandtagPos(felt: string): { x: number; y: number } | null;
   destroy(): void;
 }
 
@@ -108,6 +114,45 @@ export function opret3D(valg: Scene3DValg = {}): Scene3D {
   const bed = () => { if (!planlagt) planlagt = requestAnimationFrame(tegn); };
   kontrol.addEventListener('change', bed);
 
+  // ── Valg af armering og træk i håndtag ────────────────────────────────────────────────────────────
+  const stråle = new THREE.Raycaster();
+  const musPos = (e: PointerEvent | MouseEvent) => { const r = renderer.domElement.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; };
+  const ramt = (e: PointerEvent | MouseEvent, test: (o: THREE.Object3D) => boolean) => {
+    const p = musPos(e); stråle.setFromCamera(new THREE.Vector2((p.x / p.w) * 2 - 1, -(p.y / p.h) * 2 + 1), kamera);
+    const kandidater: THREE.Object3D[] = []; indhold.traverse((o) => { if (o instanceof THREE.Mesh && test(o)) kandidater.push(o); });
+    return stråle.intersectObjects(kandidater, false)[0]?.object ?? null;
+  };
+  const tilSkaerm = (p: THREE.Vector3) => { const q = p.clone().project(kamera), r = renderer.domElement.getBoundingClientRect(); return { x: (q.x * 0.5 + 0.5) * r.width, y: (-q.y * 0.5 + 0.5) * r.height }; };
+  type Traek = { d: Extract<Del, { type: 'haandtag' }>; x0: number; y0: number; sx: number; sy: number; sl: number; sidste: number };
+  let traek: Traek | null = null, tryk: { x: number; y: number } | null = null, anim = 0;
+  element.addEventListener('pointerdown', (e) => {
+    const h = valg.retHaandtag ? ramt(e, (o) => !!o.userData.haandtag) : null;
+    if (h) {
+      const d = h.userData.haandtag as Traek['d'], p0 = v(...d.pos), S = 100, p1 = p0.clone().add(v(d.akse[0] * S, d.akse[1] * S, d.akse[2] * S).sub(v(0, 0, 0)));
+      const a = tilSkaerm(p0), b = tilSkaerm(p1), sl = Math.hypot(b.x - a.x, b.y - a.y) / S; // pixel pr. mm langs aksen
+      traek = { d, x0: e.clientX, y0: e.clientY, sx: (b.x - a.x) / (sl * S || 1), sy: (b.y - a.y) / (sl * S || 1), sl: sl || 1e-6, sidste: d.vaerdi };
+      kontrol.enabled = false; e.stopPropagation(); e.preventDefault(); return;
+    }
+    tryk = { x: e.clientX, y: e.clientY };
+  }, { capture: true });
+  window.addEventListener('pointermove', (e) => {
+    if (!traek || anim) return;
+    const t = traek; anim = requestAnimationFrame(() => {
+      anim = 0;
+      const mm = ((e.clientX - t.x0) * t.sx + (e.clientY - t.y0) * t.sy) / t.sl;
+      const ny = Math.min(t.d.max, Math.max(t.d.min, Math.round((t.d.vaerdi + mm) / t.d.trin) * t.d.trin));
+      if (ny !== t.sidste && traek === t) { t.sidste = ny; valg.retHaandtag?.(t.d, ny, false); }
+    });
+  });
+  window.addEventListener('pointerup', (e) => {
+    if (traek) { const t = traek; traek = null; kontrol.enabled = true; valg.retHaandtag?.(t.d, t.sidste, true); return; }
+    const t0 = tryk; tryk = null;
+    if (!t0 || !valg.vaelg || Math.hypot(e.clientX - t0.x, e.clientY - t0.y) > 4 || !element.contains(e.target as Node)) return;
+    if ((e.target as HTMLElement).closest?.('.etiket3d, .zoom3d, button, input')) return; // mål og knapper klarer selv deres klik
+    const o = ramt(e, (m) => !!m.userData.valg);
+    if (o || beskrivelse?.dele.some((x) => x.type === 'stang' && x.markeret)) valg.vaelg(o ? (o.userData.valg as ArmValg) : null);
+  });
+
   const tilpas = () => {
     const w = Math.max(element.clientWidth, 100), h = Math.max(element.clientHeight, 100);
     renderer.setSize(w, h, false); labels.setSize(w, h);
@@ -164,11 +209,27 @@ export function opret3D(valg: Scene3DValg = {}): Scene3D {
     } else if (d.type === 'stang') {
       const a = v(...d.fra), b = v(...d.til), len = a.distanceTo(b);
       if (len > 1e-6) {
-        const m = new THREE.Mesh(new THREE.CylinderGeometry(d.r, d.r, len, 10), new THREE.MeshStandardMaterial({ color: d.inaktiv ? FARVE.inaktiv : d.variant === 'forankring' ? FARVE.forankring : d.variant === 'tilbehoer' ? FARVE.tilbehoer : FARVE.arm, roughness: 0.5 }));
-        m.position.copy(a.clone().add(b).multiplyScalar(0.5));
-        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        const farve = d.inaktiv ? FARVE.inaktiv : d.variant === 'forankring' ? FARVE.forankring : d.variant === 'tilbehoer' ? FARVE.tilbehoer : FARVE.arm;
+        const mat = new THREE.MeshStandardMaterial({ color: farve, roughness: 0.5, transparent: !!d.daempet, opacity: d.daempet ? 0.3 : 1, depthWrite: !d.daempet, emissive: d.markeret ? farve : 0x000000, emissiveIntensity: d.markeret ? 0.35 : 0 });
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(d.r, d.r, len, 10), mat);
+        const midt = a.clone().add(b).multiplyScalar(0.5), kvat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), b.clone().sub(a).normalize());
+        m.position.copy(midt); m.quaternion.copy(kvat);
         g.add(m);
+        // usynligt, tykkere legeme så tynde stænger er nemme at ramme med musen
+        if (d.valg && valg.vaelg) {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(Math.max(d.r, s * 0.007), Math.max(d.r, s * 0.007), len, 6), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false }));
+          p.position.copy(midt); p.quaternion.copy(kvat); p.userData.valg = d.valg; g.add(p);
+        }
       }
+    } else if (d.type === 'haandtag') {
+      if (!valg.retHaandtag) return;
+      const rr = Math.max(s * 0.011, 4);
+      const kugle = new THREE.Mesh(new THREE.SphereGeometry(rr, 16, 12), new THREE.MeshBasicMaterial({ color: 0x2563eb, depthTest: false, transparent: true, opacity: 0.95 }));
+      kugle.renderOrder = 30; kugle.position.copy(v(...d.pos)); kugle.userData.haandtag = d;
+      const ring = new THREE.Mesh(new THREE.SphereGeometry(rr * 1.3, 16, 12), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false }));
+      ring.renderOrder = 29; ring.position.copy(kugle.position);
+      const e = etiket(d.tekst, 'etiket3d haandtag'); e.position.copy(v(d.pos[0], d.pos[1], d.pos[2])).add(new THREE.Vector3(0, rr * 2.4, 0));
+      g.add(kugle, ring, e);
     } else if (d.type === 'linjer') {
       const pts = d.segmenter.flatMap(([a, b]) => [v(...a), v(...b)]);
       g.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0xdc2626, depthTest: false })));
@@ -257,6 +318,11 @@ export function opret3D(valg: Scene3DValg = {}): Scene3D {
 
   return {
     element, opdater, saetKamera, tegn,
-    destroy() { cancelAnimationFrame(planlagt); ro?.disconnect(); kontrol.dispose(); renderer.dispose(); element.remove(); },
+    haandtagPos(felt) {
+      let ud: { x: number; y: number } | null = null;
+      indhold.traverse((o) => { const d = o.userData.haandtag as Extract<Del, { type: 'haandtag' }> | undefined; if (d && d.felt === felt) { const p = tilSkaerm(o.position), r = renderer.domElement.getBoundingClientRect(); ud = { x: r.left + p.x, y: r.top + p.y }; } });
+      return ud;
+    },
+    destroy() { cancelAnimationFrame(planlagt); cancelAnimationFrame(anim); ro?.disconnect(); kontrol.dispose(); renderer.dispose(); element.remove(); },
   };
 }
