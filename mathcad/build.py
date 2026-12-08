@@ -86,7 +86,7 @@ if __name__ == '__main__':
     env = motor.beregn({'med_armering': 1})
     htmlfil = UD / 'anker-et-anker.html'
     htmlfil.write_text(render(env, rows, med, uden), encoding='utf-8')
-    (UD / 'anker-et-anker.xmcd').write_text(motor.xmcd(env), encoding='utf-8')
+    import mcdx; mcdx.byg(UD / 'anker-et-anker.mcdx')
     json.dump({'med_armering_1': {k: v for k, v in med.items() if not isinstance(v, str)}, 'med_armering_0': {k: v for k, v in uden.items() if not isinstance(v, str)}, 'sammenligning': rows}, open(UD / 'taleksempel.json', 'w'), ensure_ascii=False, indent=1)
     for r in rows: print(f'{r[0]:36s} {r[1]:9.4f} {r[2]:9.4f} | {r[3]:9.4f} {r[4]:9.4f}')
     # PDF-udskrift via Chromium (Playwright)
