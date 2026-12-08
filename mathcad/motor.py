@@ -5,7 +5,7 @@ from xml.sax.saxutils import escape
 from ark import ARK
 
 FUNK = {'min': min, 'max': max, 'sqrt': math.sqrt, 'ln': math.log, 'tan': math.tan}
-KONST = {'π': math.pi}
+KONST = {}
 
 def parse(e): return ast.parse(e.strip(), mode='eval').body
 
