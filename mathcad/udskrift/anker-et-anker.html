@@ -1,0 +1,224 @@
+<html><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 14mm 12mm }
+body { font: 10.5pt/1.35 "DejaVu Sans", Arial, sans-serif; color: #111 }
+h1 { font-size: 16pt; margin: 0 0 4px } h2 { font-size: 12.5pt; margin: 16px 0 4px; border-bottom: 1.5px solid #234; padding-bottom: 2px; page-break-after: avoid }
+p.t { margin: 6px 0 2px; font-weight: 600; page-break-after: avoid } p.n { margin: 3px 0; color: #333 }
+table { border-collapse: collapse; width: 100% } td { padding: 2px 4px; vertical-align: middle; border-bottom: 1px dotted #ccc }
+td.n { white-space: nowrap; width: 17% } td.e { width: 42% } tr.i td.e { width: 2% } td.v { white-space: nowrap; width: 11%; text-align: right; font-weight: 600 } td.k { color: #444; font-size: 9pt }
+tr.i td.v { background: #dce9ff } tr.i td.n { background: #eef4ff } tr.key td { background: #fff3c4 }
+.br { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 2px }
+.br > span:first-child { border-bottom: 1px solid #000; padding: 0 2px } .br > span:last-child { padding: 0 2px }
+.rod { border-top: 1px solid #000; padding: 0 1px } sub, sup { font-size: 7.5pt; line-height: 0 }
+table.s td, table.s th { border: 1px solid #999; padding: 3px 6px; text-align: right } table.s td:first-child, table.s th:first-child { text-align: left }
+table.s th { background: #e8edf3 } .ok { color: #0a6b2d; font-weight: 700 } .bad { color: #b00020; font-weight: 700 }
+.note { background: #f6f6f6; border-left: 3px solid #567; padding: 4px 8px; margin: 6px 0; font-size: 9.5pt }
+</style></head><body>
+<h1>Anker i beton efter DS/EN 1992-4 med DK NA – ét indlimet anker</h1>
+<p class="n">Enheder: kN, mm, MPa. Kontakter er 1 = ja / 0 = nej. Blå felter er inddata; resten regnes. Formler og antagelser er de samme som i programmet (app/src/core): statisk last, revnet/urevnet beton, ét anker, centrisk træk N og forskydning V rettet mod én fri kant (c). Ingen momenter, vridning, brand, udmattelse eller jordskælv.</p>
+<h2>Oversigt: taleksempel og kontrol mod programmet</h2>
+<p class="n">Inddata som angivet nedenfor (HAS-U 8.8 M16, h<sub>ef</sub> 180, C30/37 revnet, h 300, c 120, N<sub>Ed</sub> 20 kN, V<sub>Ed</sub> 15 kN mod kanten; to trækbøjler ∅10, én forskydningsbøjle ∅10). Tabellen viser udnyttelsen N<sub>Ed</sub>/N<sub>Rd</sub> osv. for hver brudform med kontakten <b>med_armering = 1</b> og <b>= 0</b>, regnet i dette ark og i programmets beregningskerne (app/src/core). Armeringens brudformer (N<sub>re</sub>, N<sub>a</sub>, N<sub>cre</sub>, V<sub>re</sub>) er kun med, når armeringen tages i regning; betonkeglen N<sub>c</sub> og kantbruddet V<sub>c</sub> erstattes så af armeringen.</p>
+<table class="s"><tr><th rowspan="2">Brudform</th><th colspan="2">med_armering = 1</th><th colspan="2">med_armering = 0</th></tr><tr><th>Ark</th><th>Program</th><th>Ark</th><th>Program</th></tr>
+<tr><td>N_s Stålbrud, træk</td><td>0,2389</td><td>0,2389</td><td>0,2389</td><td>0,2389</td></tr>
+<tr><td>N_p Udtrækning/vedhæftning</td><td>0,5164</td><td>0,5164</td><td>0,5164</td><td>0,5164</td></tr>
+<tr><td>N_c Betonkegle</td><td>–</td><td>–</td><td>0,4731</td><td>0,4731</td></tr>
+<tr><td>N_sp Spaltning</td><td>0,4454</td><td>0,4454</td><td>0,4454</td><td>0,4454</td></tr>
+<tr><td>N_re Armering, flydning</td><td>0,1528</td><td>0,1528</td><td>–</td><td>–</td></tr>
+<tr><td>N_a Armering, forankring</td><td>0,6055</td><td>0,6055</td><td>–</td><td>–</td></tr>
+<tr><td>N_cre Armering, kegle ved enden</td><td>0,4731</td><td>0,4731</td><td>–</td><td>–</td></tr>
+<tr><td>V_s Stålbrud, forskydning</td><td>0,3225</td><td>0,3225</td><td>0,3225</td><td>0,3225</td></tr>
+<tr><td>V_cp Pry-out</td><td>0,2582</td><td>0,2582</td><td>0,1937</td><td>0,1937</td></tr>
+<tr><td>V_c Kantbrud</td><td>–</td><td>–</td><td>0,8943</td><td>0,8943</td></tr>
+<tr><td>V_re Armering, bøjler</td><td>0,5932</td><td>0,5932</td><td>–</td><td>–</td></tr>
+<tr><td>NV_s Interaktion, stål</td><td>0,161</td><td>0,161</td><td>0,161</td><td>0,161</td></tr>
+<tr><td>NV Interaktion, beton/armering</td><td>0,928</td><td>0,928</td><td>1,176</td><td>1,176</td></tr>
+<tr style="font-weight:700;background:#fff3c4"><td>Største udnyttelse</td><td>0,928</td><td>0,928</td><td>1,176</td><td>1,176</td></tr>
+<tr><td>Resultat</td><td colspan="2"><span class="ok">OK</span></td><td colspan="2"><span class="bad">IKKE OK</span></td></tr></table>
+<div class="note"><b>Kontrol:</b> arket er sammenlignet med programmets beregningskerne på 39 udvalgte og 300 tilfældige tilfælde (kant/ingen kant, revnet/urevnet, 1–2 trækbøjler, med/uden træk- og forskydningsarmering, afskalning, spaltning, langtidslast mv.). Alle udnyttelser stemmer (afvigelse &lt; 10<sup>−6</sup>). Se <code>mathcad/kontrol.py</code>.</div>
+<div class="note"><b>Afgrænsning:</b> ét indlimet anker, centrisk træk og forskydning mod én fri kant; ingen moment, vridning, løftestang, kantarmering (ψ<sub>re,V</sub> sættes manuelt), brand, udmattelse eller jordskælv; forskydningsarmering som lukkede bøjler (ikke overfladearmering/løkker). Forskydningsarmering kræver en fri kant. Armeringens øvrige forudsætninger i 7.2.1.2(2) og 7.2.2.2 (fx afstand mellem bøjler og overfladearmering, krav a, e, f) kontrolleres ikke af arket og skal vurderes af ingeniøren. Resultaterne skal vurderes af den ansvarlige ingeniør.</div>
+<h2>1  Kontakt: ankerarmering</h2>
+<table><tr class="i key"><td class="n">med<sub>armering</sub> :=</td><td class="e"></td><td class="v">1</td><td class="k">HOVEDKONTAKT: 1 = ankerarmering tages i regning, 0 = uden ankerarmering</td></tr></table>
+<table><tr class="i"><td class="n">arm<sub>traek</sub> :=</td><td class="e"></td><td class="v">1</td><td class="k">Trækarmering (hårnålebøjler, 7.2.1.9) – gælder kun når med_armering = 1</td></tr></table>
+<table><tr class="i"><td class="n">arm<sub>forsk</sub> :=</td><td class="e"></td><td class="v">1</td><td class="k">Forskydningsarmering (lukkede bøjler, 7.2.2.6) – gælder kun når med_armering = 1</td></tr></table>
+<h2>2  Inddata</h2>
+<p class="t">Anker (Hilti HIT-HY 200 V3 gevindstang, ETA-19/0601, revnet beton, temperaturområde I, tør/våd, 50 år)</p>
+<table><tr class="i"><td class="n">d :=</td><td class="e"></td><td class="v">16</td><td class="k">Gevindstangens diameter [mm]</td></tr></table>
+<table><tr class="i"><td class="n">d<sub>nom</sub> :=</td><td class="e"></td><td class="v">16</td><td class="k">Nominel diameter d<sub>nom</sub> [mm]</td></tr></table>
+<table><tr class="i"><td class="n">h<sub>ef</sub> :=</td><td class="e"></td><td class="v">180</td><td class="k">Effektiv forankringsdybde [mm]</td></tr></table>
+<table><tr class="i"><td class="n">A<sub>s</sub> :=</td><td class="e"></td><td class="v">157</td><td class="k">Spændingsareal [mm²]</td></tr></table>
+<table><tr class="i"><td class="n">f<sub>uk</sub> :=</td><td class="e"></td><td class="v">800</td><td class="k">Karakteristisk brudstyrke, stål 8.8 [MPa]</td></tr></table>
+<table><tr class="i"><td class="n">f<sub>yk</sub> :=</td><td class="e"></td><td class="v">640</td><td class="k">Karakteristisk flydestyrke, stål 8.8 [MPa]</td></tr></table>
+<table><tr class="i"><td class="n">τ<sub>Rk,cr</sub> :=</td><td class="e"></td><td class="v">9,5</td><td class="k">τ<sub>Rk,cr</sub>: vedhæftningsstyrke i revnet beton (ETA) [MPa]</td></tr></table>
+<table><tr class="i"><td class="n">τ<sub>Rk,ucr</sub> :=</td><td class="e"></td><td class="v">18</td><td class="k">τ<sub>Rk,ucr</sub>: vedhæftningsstyrke i urevnet beton (ETA) [MPa]</td></tr></table>
+<table><tr class="i"><td class="n">ψ<sub>0,sus</sub> :=</td><td class="e"></td><td class="v">0,8</td><td class="k">ψ⁰<sub>sus</sub> (ETA)</td></tr></table>
+<table><tr class="i"><td class="n">k<sub>cr</sub> :=</td><td class="e"></td><td class="v">7,7</td><td class="k">k<sub>cr,N</sub> (ETA)</td></tr></table>
+<table><tr class="i"><td class="n">k<sub>ucr</sub> :=</td><td class="e"></td><td class="v">11</td><td class="k">k<sub>ucr,N</sub> (ETA)</td></tr></table>
+<table><tr class="i"><td class="n">γ<sub>inst</sub> :=</td><td class="e"></td><td class="v">1</td><td class="k">γ<sub>inst</sub> (ETA; 1,0 tør/våd hul, 1,4 vandfyldt)</td></tr></table>
+<table><tr class="i"><td class="n">d<sub>0</sub> :=</td><td class="e"></td><td class="v">18</td><td class="k">Borehulsdiameter d<sub>0</sub> (ETA) [mm]</td></tr></table>
+<table><tr class="i"><td class="n">k<sub>8</sub> :=</td><td class="e"></td><td class="v">2</td><td class="k">k<sub>8</sub> (ETA)</td></tr></table>
+<table><tr class="i"><td class="n">α<sub>sus</sub> :=</td><td class="e"></td><td class="v">0</td><td class="k">α<sub>sus</sub>: andel af langtidslast i N<sub>Ed</sub> (0 = ingen)</td></tr></table>
+<table><tr class="i"><td class="n">h<sub>ef,min</sub> :=</td><td class="e"></td><td class="v">80</td><td class="k">ETA: mindste h<sub>ef</sub> [mm]</td></tr></table>
+<table><tr class="i"><td class="n">h<sub>ef,max</sub> :=</td><td class="e"></td><td class="v">320</td><td class="k">ETA: største h<sub>ef</sub> [mm]</td></tr></table>
+<table><tr class="i"><td class="n">c<sub>min</sub> :=</td><td class="e"></td><td class="v">50</td><td class="k">ETA: mindste kantafstand c<sub>min</sub> [mm]</td></tr></table>
+<p class="t">Beton</p>
+<table><tr class="i"><td class="n">f<sub>ck</sub> :=</td><td class="e"></td><td class="v">30</td><td class="k">f<sub>ck</sub> [MPa]</td></tr></table>
+<table><tr class="i"><td class="n">revnet :=</td><td class="e"></td><td class="v">1</td><td class="k">1 = revnet beton, 0 = urevnet</td></tr></table>
+<table><tr class="i"><td class="n">h :=</td><td class="e"></td><td class="v">300</td><td class="k">Betonens tykkelse [mm]</td></tr></table>
+<table><tr class="i"><td class="n">c<sub>nom</sub> :=</td><td class="e"></td><td class="v">30</td><td class="k">Nominelt dæklag [mm]</td></tr></table>
+<table><tr class="i"><td class="n">c :=</td><td class="e"></td><td class="v">120</td><td class="k">Kantafstand c (anker–fri kant) [mm]; 1000000 = ingen kant</td></tr></table>
+<table><tr class="i"><td class="n">afskalning<sub>aaben</sub> :=</td><td class="e"></td><td class="v">0</td><td class="k">1 = armering i betonen er åben (afstand ≥ 150 mm eller ∅ ≥ 10 mm ved ≥ 100 mm), 0 = tæt (standard, ψ<sub>re,N</sub> = 0,5 + h<sub>ef</sub>/200)</td></tr></table>
+<table><tr class="i"><td class="n">split<sub>arm</sub> :=</td><td class="e"></td><td class="v">0</td><td class="k">1 = revnebegrænsende armering mod spaltning (kun revnet beton)</td></tr></table>
+<table><tr class="i"><td class="n">ψ<sub>re,V</sub> :=</td><td class="e"></td><td class="v">1</td><td class="k">ψ<sub>re,V</sub>: 1,0 uden kantarmering; 1,4 kun hvis alle krav i 7.2.2.5 er opfyldt</td></tr></table>
+<p class="t">Last (designværdier, inkl. K_FI)</p>
+<table><tr class="i"><td class="n">N<sub>Ed</sub> :=</td><td class="e"></td><td class="v">20</td><td class="k">N<sub>Ed</sub>: træk [kN]</td></tr></table>
+<table><tr class="i"><td class="n">V<sub>Ed</sub> :=</td><td class="e"></td><td class="v">15</td><td class="k">V<sub>Ed</sub>: forskydning, rettet MOD kanten [kN]</td></tr></table>
+<p class="t">Ankerarmering – træk (hårnålebøjler omkring ankeret, én eller to)</p>
+<table><tr class="i"><td class="n">d<sub>sT</sub> :=</td><td class="e"></td><td class="v">10</td><td class="k">Bøjlediameter ∅ [mm] (≤ 16)</td></tr></table>
+<table><tr class="i"><td class="n">n<sub>bT</sub> :=</td><td class="e"></td><td class="v">2</td><td class="k">Antal bøjler (1 eller 2); hver bøjle har 2 ben</td></tr></table>
+<table><tr class="i"><td class="n">f<sub>yk,sT</sub> :=</td><td class="e"></td><td class="v">500</td><td class="k">Armeringens f<sub>yk</sub> [MPa] (≤ 600)</td></tr></table>
+<table><tr class="i"><td class="n">x<sub>T</sub> :=</td><td class="e"></td><td class="v">50</td><td class="k">Benets afstand til ankerets akse langs bøjleplanet [mm]</td></tr></table>
+<table><tr class="i"><td class="n">c<sub>top</sub> :=</td><td class="e"></td><td class="v">40</td><td class="k">Dybde fra betonoverflade til første bøjle [mm]</td></tr></table>
+<table><tr class="i"><td class="n">krog<sub>T</sub> :=</td><td class="e"></td><td class="v">1</td><td class="k">1 = bukket ende (krog), 0 = ret</td></tr></table>
+<table><tr class="i"><td class="n">cd<sub>T</sub> :=</td><td class="e"></td><td class="v">0</td><td class="k">Dæklag omkring bøjleenden c<sub>d</sub> [mm] (0 = ikke angivet; &gt; 3∅ giver α = 0,7 ved krog)</td></tr></table>
+<table><tr class="i"><td class="n">η<sub>1</sub> :=</td><td class="e"></td><td class="v">1</td><td class="k">η<sub>1</sub>: vedhæftningsforhold (1,0 god; 0,7 ellers)</td></tr></table>
+<table><tr class="i"><td class="n">T<sub>dyb</sub> :=</td><td class="e"></td><td class="v">180</td><td class="k">Bøjlernes forankringsdybde for N<sub>cre</sub> [mm] (= h<sub>ef</sub> hvis ikke andet)</td></tr></table>
+<table><tr class="i"><td class="n">foering<sub>ingen</sub> :=</td><td class="e"></td><td class="v">1</td><td class="k">1 = ingen stød (kegle ved armeringens ende, N<sub>cre</sub> eftervises), 0 = benene stødes forbi brudkeglen</td></tr></table>
+<p class="t">Ankerarmering – forskydning (lukkede bøjler)</p>
+<table><tr class="i"><td class="n">d<sub>sV</sub> :=</td><td class="e"></td><td class="v">10</td><td class="k">Bøjlediameter ∅ [mm] (≤ 16)</td></tr></table>
+<table><tr class="i"><td class="n">n<sub>bV</sub> :=</td><td class="e"></td><td class="v">1</td><td class="k">Antal bøjler (hver 2 ben)</td></tr></table>
+<table><tr class="i"><td class="n">f<sub>yk,sV</sub> :=</td><td class="e"></td><td class="v">500</td><td class="k">Armeringens f<sub>yk</sub> [MPa] (≤ 600)</td></tr></table>
+<table><tr class="i"><td class="n">t<sub>pl</sub> :=</td><td class="e"></td><td class="v">20</td><td class="k">Pladetykkelse [mm]</td></tr></table>
+<table><tr class="i"><td class="n">c<sub>V</sub> :=</td><td class="e"></td><td class="v">40</td><td class="k">Afstand fra forskydningskraftens linje til armeringsaksen, tillæg [mm]</td></tr></table>
+<h2>3  Partialkoefficienter (DK NA, tabel 4.1, vedvarende/midlertidig)</h2>
+<table><tr><td class="n">γ<sub>c</sub> =</td><td class="e">1,45</td><td class="v">1,45</td><td class="k">γ<sub>c</sub></td></tr></table>
+<table><tr><td class="n">γ<sub>3</sub> =</td><td class="e">1,0</td><td class="v">1</td><td class="k">γ<sub>3</sub> (udførelsesklasse)</td></tr></table>
+<table><tr><td class="n">γ<sub>Mc</sub> =</td><td class="e">γ<sub>c</sub>·γ<sub>3</sub>·γ<sub>inst</sub></td><td class="v">1,45</td><td class="k">γ<sub>Mc</sub> = γ<sub>Mp</sub> = γ<sub>Msp</sub> (træk, indlimet)</td></tr></table>
+<table><tr><td class="n">γ<sub>McV</sub> =</td><td class="e">γ<sub>c</sub>·γ<sub>3</sub></td><td class="v">1,45</td><td class="k">γ<sub>Mc</sub> for forskydning (γ<sub>inst</sub> = 1,0)</td></tr></table>
+<table><tr><td class="n">γ<sub>Ms</sub> =</td><td class="e">max(<span class="br"><span>1,2·f<sub>uk</sub></span><span>f<sub>yk</sub></span></span>; 1,5)</td><td class="v">1,5</td><td class="k">γ<sub>Ms</sub> træk, stål</td></tr></table>
+<table><tr><td class="n">γ<sub>MsV</sub> =</td><td class="e">hvis((f<sub>uk</sub> ≤ 800)·(<span class="br"><span>f<sub>yk</sub></span><span>f<sub>uk</sub></span></span> ≤ 0,8); max(<span class="br"><span>f<sub>uk</sub></span><span>f<sub>yk</sub></span></span>; 1,35); 1,65)</td><td class="v">1,35</td><td class="k">γ<sub>Ms</sub> forskydning, stål</td></tr></table>
+<table><tr><td class="n">γ<sub>Ms,re</sub> =</td><td class="e">1,2</td><td class="v">1,2</td><td class="k">γ<sub>Ms,re</sub> for ankerarmering</td></tr></table>
+<table><tr><td class="n">γ<sub>Ct</sub> =</td><td class="e">1,7·γ<sub>3</sub></td><td class="v">1,7</td><td class="k">γ<sub>Ct</sub> for vedhæftning (EN 1992-1-1)</td></tr></table>
+<table><tr><td class="n">f<sub>c</sub> =</td><td class="e">min(f<sub>ck</sub>; 60)</td><td class="v">30</td><td class="k">f<sub>ck</sub> begrænset til 60 MPa (7.2.1.1)</td></tr></table>
+<table><tr><td class="n">c<sub>maks</sub> =</td><td class="e">max(10·h<sub>ef</sub>; 60·d<sub>nom</sub>)</td><td class="v">1800</td><td class="k">Kant længere væk end dette giver intet kantbrud (7.2.2.5)</td></tr></table>
+<table><tr><td class="n">h<sub>min</sub> =</td><td class="e">max(h<sub>ef</sub> + 30; h<sub>ef</sub> + 2·d<sub>0</sub>; 100)</td><td class="v">216</td><td class="k">h<sub>min,</sub> mindste betontykkelse (EAD-udtryk)</td></tr></table>
+<table><tr><td class="n">kontrol<sub>ETA</sub> =</td><td class="e">(h<sub>ef</sub> ≥ h<sub>ef,min</sub>)·(h<sub>ef</sub> ≤ h<sub>ef,max</sub>)·(c ≥ c<sub>min</sub>)·(h ≥ h<sub>min</sub>)</td><td class="v">1</td><td class="k">Produktgrænser overholdt? (1 = ja, 0 = nej – tjek h<sub>ef,</sub> c<sub>min</sub> og h<sub>min</sub>)</td></tr></table>
+<h2>4  Ankerarmeringens virkning (afgør hvad der regnes)</h2>
+<p class="n">Trækarmering, 7.2.1.2(2) og 7.2.1.9: bøjlebenene skal ligge indenfor 0,75·h_ef fra ankeret, og skal have forankringslængde l1 uden for 35°-brudkeglen.</p>
+<table><tr><td class="n">M<sub>T</sub> =</td><td class="e"><span class="br"><span>d</span><span>2</span></span> + <span class="br"><span>d<sub>sT</sub></span><span>2</span></span> + 2</td><td class="v">15</td><td class="k">Afstand fra ankerakse til bøjleplan (bøjle lige fri af skaftet) [mm]</td></tr></table>
+<table><tr><td class="n">r<sub>T</sub> =</td><td class="e">√<span class="rod">x<sub>T</sub><sup>2</sup> + M<sub>T</sub><sup>2</sup></span></td><td class="v">52,2</td><td class="k">Benets afstand til ankerets akse [mm]</td></tr></table>
+<table><tr><td class="n">r<sub>T,ok</sub> =</td><td class="e">r<sub>T</sub> ≤ 0,75·h<sub>ef</sub></td><td class="v">1</td><td class="k">Krav: r ≤ 0,75·h<sub>ef</sub></td></tr></table>
+<table><tr><td class="n">l1<sub>min</sub> =</td><td class="e">hvis(krog<sub>T</sub>; 4; 10)·d<sub>sT</sub></td><td class="v">40</td><td class="k">Mindste l1 (4∅ med krog, 10∅ uden) [mm]</td></tr></table>
+<table><tr><td class="n">l1<sub>1</sub> =</td><td class="e">h<sub>ef</sub> − tan(<span class="br"><span>35·π</span><span>180</span></span>)·r<sub>T</sub> − c<sub>top</sub></td><td class="v">103,4</td><td class="k">l1 for øverste bøjle [mm]</td></tr></table>
+<table><tr><td class="n">l1<sub>2</sub> =</td><td class="e">l1<sub>1</sub> − (d<sub>sT</sub> + 1)</td><td class="v">92,45</td><td class="k">l1 for bøjle nr. 2 (lagt ∅+1 under) [mm]</td></tr></table>
+<table><tr><td class="n">virk<sub>1</sub> =</td><td class="e">r<sub>T,ok</sub>·(l1<sub>1</sub> ≥ l1<sub>min</sub>)</td><td class="v">1</td><td class="k">Bøjle 1 virksom</td></tr></table>
+<table><tr><td class="n">virk<sub>2</sub> =</td><td class="e">(n<sub>bT</sub> ≥ 2)·r<sub>T,ok</sub>·(l1<sub>2</sub> ≥ l1<sub>min</sub>)</td><td class="v">1</td><td class="k">Bøjle 2 virksom</td></tr></table>
+<table><tr><td class="n">ben<sub>T</sub> =</td><td class="e">2·(virk<sub>1</sub> + virk<sub>2</sub>)</td><td class="v">4</td><td class="k">Antal virksomme ben</td></tr></table>
+<table><tr><td class="n">virk<sub>T</sub> =</td><td class="e">med<sub>armering</sub>·arm<sub>traek</sub>·(d<sub>sT</sub> ≤ 16)·(f<sub>yk,sT</sub> ≤ 600)·(ben<sub>T</sub> ≥ 2)</td><td class="v">1</td><td class="k">Trækarmering virksom (1/0)</td></tr></table>
+<p class="t">Forskydningsarmering, 7.2.2.6 (lukkede bøjler; kantbruddet V_c erstattes af armeringen):</p>
+<table><tr><td class="n">virk<sub>V</sub> =</td><td class="e">med<sub>armering</sub>·arm<sub>forsk</sub>·(d<sub>sV</sub> ≤ 16)·(f<sub>yk,sV</sub> ≤ 600)·(n<sub>bV</sub> ≥ 1)·(c &lt; c<sub>maks</sub>)</td><td class="v">1</td><td class="k">Forskydningsarmering virksom (1/0)</td></tr></table>
+<table><tr><td class="n">k<sub>A</sub> =</td><td class="e">hvis(virk<sub>T</sub> + virk<sub>V</sub> &gt; 0; 0,75; 1)</td><td class="v">0,75</td><td class="k">Faktor på pry-out V<sub>Rk,cp,</sub> når ankerarmering er virksom (7.2.2.4)</td></tr></table>
+<h2>5  Træk, 7.2.1</h2>
+<p class="t">5.1  Stålbrud, 7.2.1.3</p>
+<table><tr><td class="n">N<sub>Rk,s</sub> =</td><td class="e"><span class="br"><span>A<sub>s</sub>·f<sub>uk</sub></span><span>1000</span></span></td><td class="v">125,6</td><td class="k">N<sub>Rk,s</sub> [kN]</td></tr></table>
+<table><tr><td class="n">N<sub>Rd,s</sub> =</td><td class="e"><span class="br"><span>N<sub>Rk,s</sub></span><span>γ<sub>Ms</sub></span></span></td><td class="v">83,73</td><td class="k">N<sub>Rd,s</sub> [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Ns</sub> =</td><td class="e"><span class="br"><span>N<sub>Ed</sub></span><span>N<sub>Rd,s</sub></span></span></td><td class="v">0,2389</td><td class="k">Udnyttelse</td></tr></table>
+<p class="t">5.2  Fælles faktorer for beton, 7.2.1.4 og 7.2.1.6</p>
+<table><tr><td class="n">ψ<sub>re,N</sub> =</td><td class="e">hvis(afskalning<sub>aaben</sub>; 1; min(1; 0,5 + <span class="br"><span>h<sub>ef</sub></span><span>200</span></span>))</td><td class="v">1</td><td class="k">ψ<sub>re,N</sub>: afskalningsarmering (7.5)</td></tr></table>
+<table><tr><td class="n">ψ<sub>c</sub> =</td><td class="e"><span class="br"><span>f<sub>ck</sub></span><span>20</span></span><sup>0,1</sup></td><td class="v">1,041</td><td class="k">ψ<sub>c</sub> (ETA)</td></tr></table>
+<table><tr><td class="n">τ<sub>Rk</sub> =</td><td class="e">hvis(revnet; τ<sub>Rk,cr</sub>; τ<sub>Rk,ucr</sub>)·ψ<sub>c</sub></td><td class="v">9,893</td><td class="k">τ<sub>Rk</sub> [MPa]</td></tr></table>
+<table><tr><td class="n">ψ<sub>sus</sub> =</td><td class="e">hvis(α<sub>sus</sub> ≤ ψ<sub>0,sus</sub>; 1; ψ<sub>0,sus</sub> + 1 − α<sub>sus</sub>)</td><td class="v">1</td><td class="k">ψ<sub>sus</sub> (7.2.1.6)</td></tr></table>
+<p class="t">5.3  Kombineret udtrækning og betonbrud (vedhæftning), 7.2.1.6</p>
+<table><tr><td class="n">N<sub>Rk,p0</sub> =</td><td class="e"><span class="br"><span>ψ<sub>sus</sub>·τ<sub>Rk</sub>·π·d·h<sub>ef</sub></span><span>1000</span></span></td><td class="v">89,51</td><td class="k">N⁰<sub>Rk,p</sub> [kN]</td></tr></table>
+<table><tr><td class="n">s<sub>cr,p</sub> =</td><td class="e">min(7,3·d·√<span class="rod">ψ<sub>sus</sub>·τ<sub>Rk,ucr</sub></span>; 3·h<sub>ef</sub>)</td><td class="v">495,5</td><td class="k">s<sub>cr,Np</sub> [mm]</td></tr></table>
+<table><tr><td class="n">c<sub>cr,p</sub> =</td><td class="e"><span class="br"><span>s<sub>cr,p</sub></span><span>2</span></span></td><td class="v">247,8</td><td class="k">c<sub>cr,Np</sub> [mm]</td></tr></table>
+<table><tr><td class="n">A<sub>c,p</sub> =</td><td class="e">s<sub>cr,p</sub>·(<span class="br"><span>s<sub>cr,p</sub></span><span>2</span></span> + min(<span class="br"><span>s<sub>cr,p</sub></span><span>2</span></span>; c))</td><td class="v">1,822·10<sup>5</sup></td><td class="k">A<sub>c,Np</sub>: projiceret areal, klippet af kanten [mm²]</td></tr></table>
+<table><tr><td class="n">A<sub>0,p</sub> =</td><td class="e">s<sub>cr,p</sub><sup>2</sup></td><td class="v">2,456·10<sup>5</sup></td><td class="k">A⁰<sub>c,Np</sub> [mm²]</td></tr></table>
+<table><tr><td class="n">ψ<sub>s,p</sub> =</td><td class="e">min(1; 0,7 + <span class="br"><span>0,3·c</span><span>c<sub>cr,p</sub></span></span>)</td><td class="v">0,8453</td><td class="k">ψ<sub>s,Np</sub> (kant)</td></tr></table>
+<table><tr><td class="n">N<sub>Rk,p</sub> =</td><td class="e"><span class="br"><span>N<sub>Rk,p0</sub>·A<sub>c,p</sub></span><span>A<sub>0,p</sub></span></span>·ψ<sub>s,p</sub>·ψ<sub>re,N</sub></td><td class="v">56,15</td><td class="k">N<sub>Rk,p</sub> [kN] (ét anker: ψ<sub>g,Np</sub> = ψ<sub>ec,Np</sub> = 1)</td></tr></table>
+<table><tr><td class="n">N<sub>Rd,p</sub> =</td><td class="e"><span class="br"><span>N<sub>Rk,p</sub></span><span>γ<sub>Mc</sub></span></span></td><td class="v">38,73</td><td class="k">N<sub>Rd,p</sub> [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Np</sub> =</td><td class="e"><span class="br"><span>N<sub>Ed</sub></span><span>N<sub>Rd,p</sub></span></span></td><td class="v">0,5164</td><td class="k">Udnyttelse</td></tr></table>
+<p class="t">5.4  Betonkegle, 7.2.1.4 (erstattes af ankerarmeringen, når trækarmeringen er virksom)</p>
+<table><tr><td class="n">k<sub>1</sub> =</td><td class="e">hvis(revnet; k<sub>cr</sub>; k<sub>ucr</sub>)</td><td class="v">7,7</td><td class="k">k<sub>1</sub></td></tr></table>
+<table><tr><td class="n">N<sub>Rk,c0</sub> =</td><td class="e"><span class="br"><span>k<sub>1</sub>·√<span class="rod">f<sub>c</sub></span>·h<sub>ef</sub><sup>1,5</sup></span><span>1000</span></span></td><td class="v">101,8</td><td class="k">N⁰<sub>Rk,c</sub> [kN]</td></tr></table>
+<table><tr><td class="n">c<sub>cr,N</sub> =</td><td class="e">1,5·h<sub>ef</sub></td><td class="v">270</td><td class="k">c<sub>cr,N</sub> [mm]</td></tr></table>
+<table><tr><td class="n">s<sub>cr,N</sub> =</td><td class="e">2·c<sub>cr,N</sub></td><td class="v">540</td><td class="k">s<sub>cr,N</sub> [mm]</td></tr></table>
+<table><tr><td class="n">A<sub>c,N</sub> =</td><td class="e">s<sub>cr,N</sub>·(<span class="br"><span>s<sub>cr,N</sub></span><span>2</span></span> + min(<span class="br"><span>s<sub>cr,N</sub></span><span>2</span></span>; c))</td><td class="v">210600</td><td class="k">A<sub>c,N</sub> [mm²]</td></tr></table>
+<table><tr><td class="n">A<sub>0,N</sub> =</td><td class="e">s<sub>cr,N</sub><sup>2</sup></td><td class="v">291600</td><td class="k">A⁰<sub>c,N</sub> [mm²]</td></tr></table>
+<table><tr><td class="n">ψ<sub>s,N</sub> =</td><td class="e">min(1; 0,7 + <span class="br"><span>0,3·c</span><span>c<sub>cr,N</sub></span></span>)</td><td class="v">0,8333</td><td class="k">ψ<sub>s,N</sub> (kant)</td></tr></table>
+<table><tr><td class="n">N<sub>Rk,c</sub> =</td><td class="e"><span class="br"><span>N<sub>Rk,c0</sub>·A<sub>c,N</sub></span><span>A<sub>0,N</sub></span></span>·ψ<sub>s,N</sub>·ψ<sub>re,N</sub></td><td class="v">61,3</td><td class="k">N<sub>Rk,c</sub> [kN] (ψ<sub>ec,N</sub> = ψ<sub>M,N</sub> = 1)</td></tr></table>
+<table><tr><td class="n">N<sub>Rd,c</sub> =</td><td class="e"><span class="br"><span>N<sub>Rk,c</sub></span><span>γ<sub>Mc</sub></span></span></td><td class="v">42,27</td><td class="k">N<sub>Rd,c</sub> [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Nc</sub> =</td><td class="e"><span class="br"><span>(1 − virk<sub>T</sub>)·N<sub>Ed</sub></span><span>N<sub>Rd,c</sub></span></span></td><td class="v">0</td><td class="k">Udnyttelse (0 når trækarmeringen overtager)</td></tr></table>
+<p class="t">5.5  Spaltning, 7.2.1.7</p>
+<table><tr><td class="n">c<sub>cr,sp</sub> =</td><td class="e">hvis(<span class="br"><span>h</span><span>h<sub>ef</sub></span></span> ≥ 2; h<sub>ef</sub>; hvis(<span class="br"><span>h</span><span>h<sub>ef</sub></span></span> &gt; 1,3; 4,6·h<sub>ef</sub> − 1,8·h; 2,26·h<sub>ef</sub>))</td><td class="v">288</td><td class="k">c<sub>cr,sp</sub> [mm]</td></tr></table>
+<table><tr><td class="n">s<sub>cr,sp</sub> =</td><td class="e">2·c<sub>cr,sp</sub></td><td class="v">576</td><td class="k">s<sub>cr,sp</sub> [mm]</td></tr></table>
+<table><tr><td class="n">sp<sub>krav</sub> =</td><td class="e">(1 − (c ≥ c<sub>cr,sp</sub>)·(h ≥ h<sub>min</sub>))·(1 − revnet·split<sub>arm</sub>)</td><td class="v">1</td><td class="k">Spaltning skal eftervises? (nej hvis c ≥ c<sub>cr,sp</sub> og h ≥ h<sub>min,</sub> eller revnebegrænsende armering)</td></tr></table>
+<table><tr><td class="n">N<sub>Rk,sp0</sub> =</td><td class="e">min(N<sub>Rk,p0</sub>; N<sub>Rk,c0</sub>)</td><td class="v">89,51</td><td class="k">N⁰<sub>Rk,sp</sub> = min(N⁰<sub>Rk,p</sub> ; N⁰<sub>Rk,c</sub>) [kN]</td></tr></table>
+<table><tr><td class="n">A<sub>c,sp</sub> =</td><td class="e">s<sub>cr,sp</sub>·(<span class="br"><span>s<sub>cr,sp</sub></span><span>2</span></span> + min(<span class="br"><span>s<sub>cr,sp</sub></span><span>2</span></span>; c))</td><td class="v">235008</td><td class="k">A<sub>c,N</sub> [mm²]</td></tr></table>
+<table><tr><td class="n">ψ<sub>s,sp</sub> =</td><td class="e">min(1; 0,7 + <span class="br"><span>0,3·c</span><span>c<sub>cr,sp</sub></span></span>)</td><td class="v">0,825</td><td class="k">ψ<sub>s,N</sub></td></tr></table>
+<table><tr><td class="n">ψ<sub>h</sub> =</td><td class="e">min(<span class="br"><span>h</span><span>h<sub>min</sub></span></span><sup><span class="br"><span>2</span><span>3</span></span></sup>; max(1; <span class="br"><span>h<sub>ef</sub> + 1,5·c</span><span>h<sub>min</sub></span></span><sup><span class="br"><span>2</span><span>3</span></span></sup>); 2)</td><td class="v">1,245</td><td class="k">ψ<sub>h,sp</sub></td></tr></table>
+<table><tr><td class="n">N<sub>Rk,sp</sub> =</td><td class="e"><span class="br"><span>N<sub>Rk,sp0</sub>·A<sub>c,sp</sub></span><span>s<sub>cr,sp</sub><sup>2</sup></span></span>·ψ<sub>s,sp</sub>·ψ<sub>re,N</sub>·ψ<sub>h</sub></td><td class="v">65,11</td><td class="k">N<sub>Rk,sp</sub> [kN]</td></tr></table>
+<table><tr><td class="n">N<sub>Rd,sp</sub> =</td><td class="e"><span class="br"><span>N<sub>Rk,sp</sub></span><span>γ<sub>Mc</sub></span></span></td><td class="v">44,91</td><td class="k">N<sub>Rd,sp</sub> [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Nsp</sub> =</td><td class="e">hvis(sp<sub>krav</sub> &gt; 0; <span class="br"><span>N<sub>Ed</sub></span><span>N<sub>Rd,sp</sub></span></span>; 0)</td><td class="v">0,4454</td><td class="k">Udnyttelse</td></tr></table>
+<p class="t">5.6  Trækarmering (kun hvis virksom): flydning N_re, forankring N_a, kegle ved armeringens ende N_cre – 7.2.1.9</p>
+<table><tr><td class="n">A<sub>sT</sub> =</td><td class="e"><span class="br"><span>π</span><span>4</span></span>·d<sub>sT</sub><sup>2</sup></td><td class="v">78,54</td><td class="k">Areal pr. ben [mm²]</td></tr></table>
+<table><tr><td class="n">N<sub>Rd,re</sub> =</td><td class="e"><span class="br"><span><span class="br"><span>ben<sub>T</sub>·A<sub>sT</sub>·f<sub>yk,sT</sub></span><span>1000</span></span></span><span>γ<sub>Ms,re</sub></span></span></td><td class="v">130,9</td><td class="k">N<sub>Rd,re</sub> [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Nre</sub> =</td><td class="e">hvis(virk<sub>T</sub> &gt; 0; <span class="br"><span>N<sub>Ed</sub></span><span>N<sub>Rd,re</sub></span></span>; 0)</td><td class="v">0,1528</td><td class="k">Udnyttelse</td></tr></table>
+<table><tr><td class="n">f<sub>ctk</sub> =</td><td class="e">hvis(f<sub>c</sub> ≤ 50; 0,7·0,3·f<sub>c</sub><sup><span class="br"><span>2</span><span>3</span></span></sup>; 0,7·2,12·ln(1 + <span class="br"><span>f<sub>c</sub> + 8</span><span>10</span></span>))</td><td class="v">2,028</td><td class="k">f<sub>ctk,0,05</sub> [MPa] (EN 1992-1-1 tabel 3.1)</td></tr></table>
+<table><tr><td class="n">f<sub>bd</sub> =</td><td class="e"><span class="br"><span>2,25·η<sub>1</sub>·f<sub>ctk</sub></span><span>γ<sub>Ct</sub></span></span></td><td class="v">2,683</td><td class="k">f<sub>bd</sub> [MPa] (EN 1992-1-1, 8.4.2; η<sub>2</sub> = 1 for ∅ ≤ 32)</td></tr></table>
+<table><tr><td class="n">α<sub>T</sub> =</td><td class="e">hvis(krog<sub>T</sub>·(cd<sub>T</sub> &gt; 3·d<sub>sT</sub>); 0,7; 1)</td><td class="v">1</td><td class="k">Reduktion for krog ved stort dæklag</td></tr></table>
+<table><tr><td class="n">F<sub>ben</sub> =</td><td class="e"><span class="br"><span><span class="br"><span>A<sub>sT</sub>·f<sub>yk,sT</sub></span><span>1000</span></span></span><span>γ<sub>Ms,re</sub></span></span></td><td class="v">32,72</td><td class="k">Flydekraft pr. ben [kN]</td></tr></table>
+<table><tr><td class="n">N<sub>Rd,a</sub> =</td><td class="e">2·(virk<sub>1</sub>·min(<span class="br"><span><span class="br"><span>l1<sub>1</sub>·π·d<sub>sT</sub>·f<sub>bd</sub></span><span>1000</span></span></span><span>α<sub>T</sub></span></span>; F<sub>ben</sub>) + virk<sub>2</sub>·min(<span class="br"><span><span class="br"><span>l1<sub>2</sub>·π·d<sub>sT</sub>·f<sub>bd</sub></span><span>1000</span></span></span><span>α<sub>T</sub></span></span>; F<sub>ben</sub>))</td><td class="v">33,03</td><td class="k">N<sub>Rd,a</sub>: forankring i brudlegemet [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Na</sub> =</td><td class="e">hvis(virk<sub>T</sub> &gt; 0; <span class="br"><span>N<sub>Ed</sub></span><span>N<sub>Rd,a</sub></span></span>; 0)</td><td class="v">0,6055</td><td class="k">Udnyttelse</td></tr></table>
+<table><tr><td class="n">c<sub>cr,T</sub> =</td><td class="e">1,5·T<sub>dyb</sub></td><td class="v">270</td><td class="k">c<sub>cr,N</sub> med h<sub>ef</sub> = T [mm]</td></tr></table>
+<table><tr><td class="n">s<sub>cr,T</sub> =</td><td class="e">2·c<sub>cr,T</sub></td><td class="v">540</td><td class="k">s<sub>cr,N</sub> [mm]</td></tr></table>
+<table><tr><td class="n">A<sub>c,T</sub> =</td><td class="e">s<sub>cr,T</sub>·(<span class="br"><span>s<sub>cr,T</sub></span><span>2</span></span> + min(<span class="br"><span>s<sub>cr,T</sub></span><span>2</span></span>; c))</td><td class="v">210600</td><td class="k">A<sub>c,N</sub> [mm²]</td></tr></table>
+<table><tr><td class="n">ψ<sub>s,T</sub> =</td><td class="e">min(1; 0,7 + <span class="br"><span>0,3·c</span><span>c<sub>cr,T</sub></span></span>)</td><td class="v">0,8333</td><td class="k">ψ<sub>s,N</sub></td></tr></table>
+<table><tr><td class="n">ψ<sub>re,T</sub> =</td><td class="e">hvis(afskalning<sub>aaben</sub>; 1; min(1; 0,5 + <span class="br"><span>T<sub>dyb</sub></span><span>200</span></span>))</td><td class="v">1</td><td class="k">ψ<sub>re,N</sub></td></tr></table>
+<table><tr><td class="n">N<sub>Rk,cre</sub> =</td><td class="e"><span class="br"><span><span class="br"><span>k<sub>1</sub>·√<span class="rod">f<sub>c</sub></span>·T<sub>dyb</sub><sup>1,5</sup></span><span>1000</span></span>·A<sub>c,T</sub></span><span>s<sub>cr,T</sub><sup>2</sup></span></span>·ψ<sub>s,T</sub>·ψ<sub>re,T</sub></td><td class="v">61,3</td><td class="k">N<sub>Rk,cre</sub> [kN]</td></tr></table>
+<table><tr><td class="n">N<sub>Rd,cre</sub> =</td><td class="e"><span class="br"><span>N<sub>Rk,cre</sub></span><span>γ<sub>Mc</sub></span></span></td><td class="v">42,27</td><td class="k">N<sub>Rd,cre</sub> [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Ncre</sub> =</td><td class="e">hvis(virk<sub>T</sub>·foering<sub>ingen</sub> &gt; 0; <span class="br"><span>N<sub>Ed</sub></span><span>N<sub>Rd,cre</sub></span></span>; 0)</td><td class="v">0,4731</td><td class="k">Udnyttelse</td></tr></table>
+<h2>6  Forskydning, 7.2.2</h2>
+<p class="t">6.1  Stålbrud uden løftestang, 7.2.2.3.1</p>
+<table><tr><td class="n">k<sub>6</sub> =</td><td class="e">hvis(f<sub>uk</sub> ≤ 500; 0,6; 0,5)</td><td class="v">0,5</td><td class="k">k<sub>6</sub></td></tr></table>
+<table><tr><td class="n">red<sub>V</sub> =</td><td class="e">hvis((<span class="br"><span>h<sub>ef</sub></span><span>d<sub>nom</sub></span></span> &lt; 5)·(f<sub>ck</sub> &lt; 20); 0,8; 1)</td><td class="v">1</td><td class="k">Reduktion ved kort forankring og lav beton</td></tr></table>
+<table><tr><td class="n">V<sub>Rk,s</sub> =</td><td class="e"><span class="br"><span>red<sub>V</sub>·1,0·k<sub>6</sub>·A<sub>s</sub>·f<sub>uk</sub></span><span>1000</span></span></td><td class="v">62,8</td><td class="k">V<sub>Rk,s</sub> [kN] (k<sub>7</sub> = 1,0 for ét anker)</td></tr></table>
+<table><tr><td class="n">V<sub>Rd,s</sub> =</td><td class="e"><span class="br"><span>V<sub>Rk,s</sub></span><span>γ<sub>MsV</sub></span></span></td><td class="v">46,52</td><td class="k">V<sub>Rd,s</sub> [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Vs</sub> =</td><td class="e"><span class="br"><span>V<sub>Ed</sub></span><span>V<sub>Rd,s</sub></span></span></td><td class="v">0,3225</td><td class="k">Udnyttelse</td></tr></table>
+<p class="t">6.2  Pry-out (betonudbrud på bagsiden), 7.2.2.4</p>
+<table><tr><td class="n">N<sub>Rk,p0,1</sub> =</td><td class="e"><span class="br"><span>τ<sub>Rk</sub>·π·d·h<sub>ef</sub></span><span>1000</span></span></td><td class="v">89,51</td><td class="k">N⁰<sub>Rk,p</sub> med ψ<sub>sus</sub> = 1 [kN]</td></tr></table>
+<table><tr><td class="n">s<sub>cr,p1</sub> =</td><td class="e">min(7,3·d·√<span class="rod">τ<sub>Rk,ucr</sub></span>; 3·h<sub>ef</sub>)</td><td class="v">495,5</td><td class="k">s<sub>cr,Np</sub> med ψ<sub>sus</sub> = 1 [mm]</td></tr></table>
+<table><tr><td class="n">A<sub>c,p1</sub> =</td><td class="e">s<sub>cr,p1</sub>·(<span class="br"><span>s<sub>cr,p1</sub></span><span>2</span></span> + min(<span class="br"><span>s<sub>cr,p1</sub></span><span>2</span></span>; c))</td><td class="v">1,822·10<sup>5</sup></td><td class="k">A<sub>c,Np</sub> [mm²]</td></tr></table>
+<table><tr><td class="n">ψ<sub>s,p1</sub> =</td><td class="e">min(1; 0,7 + <span class="br"><span>0,3·c</span><span><span class="br"><span>s<sub>cr,p1</sub></span><span>2</span></span></span></span>)</td><td class="v">0,8453</td><td class="k">ψ<sub>s,Np</sub></td></tr></table>
+<table><tr><td class="n">N<sub>Rk,p1</sub> =</td><td class="e"><span class="br"><span>N<sub>Rk,p0,1</sub>·A<sub>c,p1</sub></span><span>s<sub>cr,p1</sub><sup>2</sup></span></span>·ψ<sub>s,p1</sub>·ψ<sub>re,N</sub></td><td class="v">56,15</td><td class="k">N<sub>Rk,p</sub> med ψ<sub>sus</sub> = 1 [kN]</td></tr></table>
+<table><tr><td class="n">V<sub>Rk,cp</sub> =</td><td class="e">k<sub>8</sub>·min(N<sub>Rk,c</sub>; N<sub>Rk,p1</sub>)·k<sub>A</sub></td><td class="v">84,23</td><td class="k">V<sub>Rk,cp</sub> = k<sub>8</sub>·min(N<sub>Rk,c</sub> ; N<sub>Rk,p</sub>)·k<sub>A</sub> [kN]</td></tr></table>
+<table><tr><td class="n">V<sub>Rd,cp</sub> =</td><td class="e"><span class="br"><span>V<sub>Rk,cp</sub></span><span>γ<sub>McV</sub></span></span></td><td class="v">58,09</td><td class="k">V<sub>Rd,cp</sub> [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Vcp</sub> =</td><td class="e"><span class="br"><span>V<sub>Ed</sub></span><span>V<sub>Rd,cp</sub></span></span></td><td class="v">0,2582</td><td class="k">Udnyttelse</td></tr></table>
+<p class="t">6.3  Betonkantbrud, 7.2.2.5 (erstattes af armeringen, når forskydningsarmeringen er virksom)</p>
+<table><tr><td class="n">k<sub>9</sub> =</td><td class="e">hvis(revnet; 1,7; 2,4)</td><td class="v">1,7</td><td class="k">k<sub>9</sub></td></tr></table>
+<table><tr><td class="n">l<sub>f</sub> =</td><td class="e">hvis(d<sub>nom</sub> ≤ 24; min(h<sub>ef</sub>; 12·d<sub>nom</sub>); min(h<sub>ef</sub>; max(8·d<sub>nom</sub>; 300)))</td><td class="v">180</td><td class="k">l<sub>f</sub> [mm]</td></tr></table>
+<table><tr><td class="n">α<sub>Vc</sub> =</td><td class="e">0,1·√<span class="rod"><span class="br"><span>l<sub>f</sub></span><span>c</span></span></span></td><td class="v">0,1225</td><td class="k">α</td></tr></table>
+<table><tr><td class="n">β<sub>Vc</sub> =</td><td class="e">0,1·<span class="br"><span>d<sub>nom</sub></span><span>c</span></span><sup>0,2</sup></td><td class="v">0,06683</td><td class="k">β</td></tr></table>
+<table><tr><td class="n">V<sub>Rk,c0</sub> =</td><td class="e"><span class="br"><span>k<sub>9</sub>·d<sub>nom</sub><sup>α<sub>Vc</sub></sup>·l<sub>f</sub><sup>β<sub>Vc</sub></sup>·√<span class="rod">f<sub>c</sub></span>·c<sup>1,5</sup></span><span>1000</span></span></td><td class="v">24,32</td><td class="k">V⁰<sub>Rk,c</sub> [kN]</td></tr></table>
+<table><tr><td class="n">A<sub>0,V</sub> =</td><td class="e">4,5·c<sup>2</sup></td><td class="v">64800</td><td class="k">A⁰<sub>c,V</sub> [mm²]</td></tr></table>
+<table><tr><td class="n">A<sub>c,V</sub> =</td><td class="e">3·c·min(1,5·c; h)</td><td class="v">64800</td><td class="k">A<sub>c,V</sub> [mm²] (ingen sidekanter)</td></tr></table>
+<table><tr><td class="n">ψ<sub>h,V</sub> =</td><td class="e">max(1; √<span class="rod"><span class="br"><span>1,5·c</span><span>h</span></span></span>)</td><td class="v">1</td><td class="k">ψ<sub>h,V</sub></td></tr></table>
+<table><tr><td class="n">V<sub>Rk,c</sub> =</td><td class="e"><span class="br"><span>V<sub>Rk,c0</sub>·A<sub>c,V</sub></span><span>A<sub>0,V</sub></span></span>·ψ<sub>h,V</sub>·ψ<sub>re,V</sub></td><td class="v">24,32</td><td class="k">V<sub>Rk,c</sub> [kN] (ψ<sub>s,V</sub> = ψ<sub>ec,V</sub> = ψ_α,V = 1)</td></tr></table>
+<table><tr><td class="n">V<sub>Rd,c</sub> =</td><td class="e"><span class="br"><span>V<sub>Rk,c</sub></span><span>γ<sub>McV</sub></span></span></td><td class="v">16,77</td><td class="k">V<sub>Rd,c</sub> [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Vc</sub> =</td><td class="e"><span class="br"><span>(1 − virk<sub>V</sub>)·(c &lt; c<sub>maks</sub>)·V<sub>Ed</sub></span><span>V<sub>Rd,c</sub></span></span></td><td class="v">0</td><td class="k">Udnyttelse (0 ved kant ≥ c<sub>maks</sub> eller når forskydningsarmeringen overtager)</td></tr></table>
+<p class="t">6.4  Forskydningsarmering (kun hvis virksom): bøjlernes flydning V_re, 7.2.2.6</p>
+<table><tr><td class="n">e<sub>s</sub> =</td><td class="e">t<sub>pl</sub> + c<sub>V</sub></td><td class="v">60</td><td class="k">Excentricitet e<sub>s</sub> = pladetykkelse + tillæg [mm] (plade tæt mod betonen, ingen løftestang)</td></tr></table>
+<table><tr><td class="n">z<sub>V</sub> =</td><td class="e">0,85·min(h − c<sub>nom</sub>; 2·h<sub>ef</sub>; 2·c)</td><td class="v">204</td><td class="k">Indre arm z [mm]</td></tr></table>
+<table><tr><td class="n">N<sub>Ed,re</sub> =</td><td class="e">(<span class="br"><span>e<sub>s</sub></span><span>z<sub>V</sub></span></span> + 1)·V<sub>Ed</sub></td><td class="v">19,41</td><td class="k">Kraft i armeringen (træk) [kN]</td></tr></table>
+<table><tr><td class="n">N<sub>Rd,Vre</sub> =</td><td class="e"><span class="br"><span><span class="br"><span><span class="br"><span>0,5·2·n<sub>bV</sub>·π</span><span>4</span></span>·d<sub>sV</sub><sup>2</sup>·f<sub>yk,sV</sub></span><span>1000</span></span></span><span>γ<sub>Ms,re</sub></span></span></td><td class="v">32,72</td><td class="k">Bøjlernes kapacitet (k<sub>10</sub> = 0,5) [kN]</td></tr></table>
+<table><tr><td class="n">u<sub>Vre</sub> =</td><td class="e">hvis(virk<sub>V</sub> &gt; 0; <span class="br"><span>N<sub>Ed,re</sub></span><span>N<sub>Rd,Vre</sub></span></span>; 0)</td><td class="v">0,5932</td><td class="k">Udnyttelse</td></tr></table>
+<h2>7  Interaktion træk + forskydning, 7.2.3</h2>
+<table><tr><td class="n">u<sub>NVs</sub> =</td><td class="e">(N<sub>Ed</sub> &gt; 0)·(V<sub>Ed</sub> &gt; 0)·(<span class="br"><span>N<sub>Ed</sub></span><span>N<sub>Rd,s</sub></span></span><sup>2</sup> + <span class="br"><span>V<sub>Ed</sub></span><span>V<sub>Rd,s</sub></span></span><sup>2</sup>)</td><td class="v">0,161</td><td class="k">Stål, (7.54): β<sub>N</sub>² + β<sub>V</sub>²</td></tr></table>
+<table><tr><td class="n">β<sub>N</sub> =</td><td class="e">max(u<sub>Np</sub>; u<sub>Nc</sub>; u<sub>Nsp</sub>; u<sub>Nre</sub>; u<sub>Na</sub>; u<sub>Ncre</sub>)</td><td class="v">0,6055</td><td class="k">β<sub>N</sub> = største træk-udnyttelse for beton/armering</td></tr></table>
+<table><tr><td class="n">β<sub>V</sub> =</td><td class="e">max(u<sub>Vcp</sub>; u<sub>Vc</sub>; u<sub>Vre</sub>)</td><td class="v">0,5932</td><td class="k">β<sub>V</sub> = største forskydnings-udnyttelse for beton/armering</td></tr></table>
+<table><tr><td class="n">f<sub>755</sub> =</td><td class="e">β<sub>N</sub><sup>1,5</sup> + β<sub>V</sub><sup>1,5</sup></td><td class="v">0,928</td><td class="k">(7.55)</td></tr></table>
+<table><tr><td class="n">f<sub>756</sub> =</td><td class="e">hvis((β<sub>N</sub> ≤ 1)·(β<sub>V</sub> ≤ 1); <span class="br"><span>β<sub>N</sub> + β<sub>V</sub></span><span>1,2</span></span>; 1000000)</td><td class="v">0,9989</td><td class="k">(7.56)</td></tr></table>
+<table><tr><td class="n">f<sub>757</sub> =</td><td class="e">β<sub>N</sub><sup><span class="br"><span>2</span><span>3</span></span></sup> + β<sub>V</sub><sup><span class="br"><span>2</span><span>3</span></span></sup></td><td class="v">1,422</td><td class="k">(7.57) med k<sub>11</sub> = 2/3 (kun med ankerarmering på ÉN af lasttyperne)</td></tr></table>
+<table><tr><td class="n">u<sub>NV</sub> =</td><td class="e">(β<sub>N</sub> &gt; 0)·(β<sub>V</sub> &gt; 0)·hvis(virk<sub>T</sub> + virk<sub>V</sub> = 1; hvis((β<sub>N</sub> ≤ 1)·(β<sub>V</sub> ≤ 1); f<sub>757</sub>; max(β<sub>N</sub>; β<sub>V</sub>; f<sub>757</sub>)); min(f<sub>755</sub>; f<sub>756</sub>))</td><td class="v">0,928</td><td class="k">Interaktion: gunstigste af (7.55)/(7.56) – eller (7.57) med armering på én lasttype</td></tr></table>
+<h2>8  Resultat</h2>
+<table><tr><td class="n">u<sub>max</sub> =</td><td class="e">max(u<sub>Ns</sub>; u<sub>Np</sub>; u<sub>Nc</sub>; u<sub>Nsp</sub>; u<sub>Nre</sub>; u<sub>Na</sub>; u<sub>Ncre</sub>; u<sub>Vs</sub>; u<sub>Vcp</sub>; u<sub>Vc</sub>; u<sub>Vre</sub>; u<sub>NVs</sub>; u<sub>NV</sub>)</td><td class="v">0,928</td><td class="k">Største udnyttelse</td></tr></table>
+<table><tr><td class="n">Resultat =</td><td class="e">hvis(u<sub>max</sub> ≤ 1; OK; IKKE OK)</td><td class="v">OK</td><td class="k">Udnyttelse ≤ 1,0</td></tr></table>
+</body></html>
